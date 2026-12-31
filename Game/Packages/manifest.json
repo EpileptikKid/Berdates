@@ -1,0 +1,13 @@
+{
+  "dependencies": {
+    "com.inkle.ink-unity-integration": "https://github.com/inkle/ink-unity-integration.git#73cc147969899710843f473fdb06cea0e4d50fed",
+    "com.unity.inputsystem": "6.7.0",
+    "com.unity.render-pipelines.universal": "17.7.0",
+    "com.unity.test-framework": "1.9.0",
+    "com.unity.modules.audio": "1.0.0",
+    "com.unity.modules.imageconversion": "1.0.0",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.screencapture": "1.0.0",
+    "com.unity.modules.uielements": "1.0.0"
+  }
+}

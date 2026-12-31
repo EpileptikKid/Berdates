@@ -1,0 +1,5 @@
+{
+  "name": "Berdates.Sample",
+  "references": ["Berdates.Unity"],
+  "autoReferenced": false
+}

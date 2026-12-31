@@ -1,0 +1,92 @@
+.screen {
+    justify-content: space-between;
+    align-items: center;
+    padding: 26px 38px 35px;
+    color: rgb(255, 246, 230);
+}
+.header {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    text-shadow: 0 1px 6px rgba(41, 20, 54, 0.9);
+}
+.title {
+    letter-spacing: 5px;
+    font-size: 20px;
+    -unity-font-style: bold;
+}
+.location {
+    font-size: 14px;
+    letter-spacing: 2px;
+    -unity-font-style: bold;
+}
+.card {
+    width: 92%;
+    max-width: 918px;
+    background-color: rgba(29, 22, 45, 0.93);
+    border-radius: 14px;
+    padding: 16px 26px 22px;
+    border-top-width: 2px;
+    border-top-color: rgba(255, 197, 127, 0.85);
+}
+.caption {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+.speaker {
+    font-size: 24px;
+    -unity-font-style: bold;
+    color: rgb(255, 203, 137);
+}
+.eyebrow {
+    font-size: 12px;
+    color: rgb(228, 206, 211);
+    letter-spacing: 2px;
+}
+.line {
+    font-size: 21px;
+    white-space: normal;
+    margin: 6px 0 11px;
+}
+.answer {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    margin: 6px 0 0;
+    min-height: 46px;
+    height: auto;
+    padding: 8px 14px;
+    border-radius: 7px;
+    border-width: 1px;
+    background-color: rgb(56, 45, 71);
+    border-color: rgba(255, 225, 221, 0.16);
+    color: rgb(255, 246, 236);
+    transition-property: background-color, border-color;
+    transition-duration: 0.12s;
+}
+.answer:focus {
+    background-color: rgb(83, 56, 79);
+    border-color: rgb(246, 190, 131);
+}
+.answer:hover {
+    background-color: rgb(105, 65, 84);
+    border-color: rgb(255, 209, 140);
+}
+.answer:active {
+    background-color: rgb(130, 73, 87);
+}
+.key {
+    min-width: 25px;
+    margin-right: 10px;
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: rgb(255, 202, 139);
+}
+.reply {
+    white-space: normal;
+    -unity-text-align: middle-left;
+    flex-shrink: 1;
+    font-size: 18px;
+}

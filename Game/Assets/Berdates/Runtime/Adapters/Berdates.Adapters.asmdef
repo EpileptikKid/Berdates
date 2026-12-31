@@ -1,0 +1,7 @@
+{
+  "name": "Berdates.Adapters",
+  "references": ["Berdates.Core", "Ink-Libraries"],
+  "overrideReferences": true,
+  "autoReferenced": false,
+  "noEngineReferences": true
+}

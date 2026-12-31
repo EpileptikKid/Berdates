@@ -1,0 +1,5 @@
+{
+  "name": "Berdates.Unity",
+  "references": ["Berdates.Core", "Berdates.Adapters", "Ink", "Unity.InputSystem"],
+  "autoReferenced": false
+}
