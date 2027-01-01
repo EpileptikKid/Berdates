@@ -12,7 +12,7 @@
     padding: 28px 36px;
     color: rgb(255,246,230);
 }
-#street .unity-label {
+#street .unity-label, .street-layer .unity-label {
     -unity-text-generator: standard;
 }
 #street-title {
@@ -29,7 +29,7 @@
     font-size: 25px;
     letter-spacing: 0;
 }
-#walk-controls, #mouse-unlocked {
+#walk-controls, #speak-prompt {
     flex-direction: row;
     align-items: center;
     flex-wrap: wrap;
@@ -40,8 +40,59 @@
     padding: 6px 12px;
     font-size: 15px;
 }
-#mouse-unlocked {
-    padding: 13px 20px;
+#speak-prompt {
+    position: absolute;
+    bottom: 24%;
+    translate: -50% 0;
+    flex-wrap: nowrap;
+    border-width: 1px;
+    border-color: rgba(255,201,124,.85);
+    padding: 9px 16px;
+    font-size: 17px;
+    background-color: rgba(31,21,44,.94);
+}
+#speak-prompt .key {
+    min-width: 26px;
+    color: rgb(39,26,51);
+    background-color: rgb(255,207,136);
+    border-radius: 5px;
+    -unity-text-align: middle-center;
+}
+.street-layer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    align-items: center;
+    justify-content: center;
+    color: rgb(255,246,230);
+}
+#greeting {
+    justify-content: flex-end;
+    padding-bottom: 5%;
+}
+#greeting-card {
+    max-width: 700px;
+}
+#pause {
+    background-color: rgba(26,16,39,.55);
+}
+#pause-menu {
+    max-width: 380px;
+    padding: 26px;
+}
+.pause-title {
+    font-size: 32px;
+    -unity-font-style: bold;
+    margin-bottom: 14px;
+}
+#quit-game {
+    justify-content: center;
+}
+#quit-game .reply {
+    flex-grow: 1;
+    -unity-text-align: middle-center;
 }
 #walk-controls .hotkey {
     color: rgb(255,206,129);
@@ -129,12 +180,12 @@
     color: rgb(228, 206, 211);
     letter-spacing: 2px;
 }
-.line {
+.line, .greeting-line {
     font-size: 21px;
     white-space: normal;
     margin: 6px 0 11px;
 }
-.answer {
+.answer, .overlay-action {
     flex-direction: row;
     justify-content: flex-start;
     align-items: center;
@@ -150,15 +201,15 @@
     transition-property: background-color, border-color;
     transition-duration: 0.12s;
 }
-.answer:focus {
+.answer:focus, .overlay-action:focus {
     background-color: rgb(83, 56, 79);
     border-color: rgb(246, 190, 131);
 }
-.answer:hover {
+.answer:hover, .overlay-action:hover {
     background-color: rgb(105, 65, 84);
     border-color: rgb(255, 209, 140);
 }
-.answer:active {
+.answer:active, .overlay-action:active {
     background-color: rgb(130, 73, 87);
 }
 .key {

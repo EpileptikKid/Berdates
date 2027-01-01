@@ -4,7 +4,7 @@
 
 Основа — [бачення гри 1.0](../01-Vision/Game-Vision-Document.md), [ігровий дизайн 0.1](../02-Game-Design/Game-Design-Document.md), [технічний дизайн 0.1](../03-Technical/Technical-Design-Document.md) та [виробничий план 0.1](../04-Production/Production-Roadmap.md).
 
-**Стан на 1 січня 2027 року.** [BD-001](#BD-001)–[BD-007](#BD-007) реалізовано й технічно перевірено в [першому коміті](https://github.com/EpileptikKid/Berdates/commit/62bb48245566f8ab9fa7423fe82403b027b8aaf8). Результати, обмеження та відкриті перевірки наведено у [звіті першого циклу](../09-Development/Sprint-01.md).
+**Стан на 2 січня 2027 року.** [BD-001](#BD-001)–[BD-007](#BD-007) реалізовано й технічно перевірено в [першому коміті](https://github.com/EpileptikKid/Berdates/commit/62bb48245566f8ab9fa7423fe82403b027b8aaf8). Результати, обмеження та відкриті перевірки наведено у [звіті першого циклу](../09-Development/Sprint-01.md).
 
 У [BD-008](https://github.com/EpileptikKid/Berdates/issues/8) розділено візит на берег, спостереження заходу й знання Лади. У [тестовій сцені](../../README.md#як-зіграти) клавіші `F1`–`F3` задають результат прогулянки до вибору репліки.
 
@@ -22,7 +22,9 @@
 
 У [BD-015](https://github.com/EpileptikKid/Berdates/issues/15) відкрито [тестову набережну](../../README.md#прогулянка) для ходьби та бігу від першої особи. `F4` перемикає демонстраційні режими.
 
-У [BD-016](https://github.com/EpileptikKid/Berdates/issues/16) Лада йде проти потоку перехожих. Її можна [помітити зі старту та зустріти повторно](../../README.md#як-перевірити-зустріч-у-натовпі). Наступна задача — [BD-017](#BD-017), звернення з близької відстані й пауза.
+У [BD-016](https://github.com/EpileptikKid/Berdates/issues/16) Лада йде проти потоку перехожих. Її можна [помітити зі старту та зустріти повторно](../../README.md#як-перевірити-зустріч-у-натовпі).
+
+У [BD-017](https://github.com/EpileptikKid/Berdates/issues/17) можна звернутися до Лади зблизька через `E`. Пауза через `Esc` повертає до прогулянки, звернення або тесту діалогу Т1. Наступна задача — [BD-018](#BD-018), коротке знайомство з портретом і фоном.
 
 **[Задачі в GitHub](https://github.com/EpileptikKid/Berdates/issues) · [Етапи Т0–Т5](https://github.com/EpileptikKid/Berdates/milestones) · [Цикл 03](https://github.com/EpileptikKid/Berdates/issues?q=is%3Aissue%20label%3Acycle-03%20sort%3Acreated-asc)**
 

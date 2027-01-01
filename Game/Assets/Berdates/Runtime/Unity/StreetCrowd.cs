@@ -122,6 +122,14 @@ namespace Berdates.Unity
 
         internal void Show(bool visible) => group.SetActive(visible);
 
+        internal void FacePlayer(Vector3 playerPosition)
+        {
+            var towardPlayer = playerPosition - Companion.position;
+            towardPlayer.y = 0;
+            Companion.rotation = Quaternion.LookRotation(towardPlayer);
+            walkers[0].Rig.StandStill();
+        }
+
         public void Advance(float seconds, Vector3 playerPosition)
         {
             if (!group.activeSelf || seconds <= 0) return;
