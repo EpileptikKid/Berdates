@@ -9,6 +9,9 @@ namespace Berdates.Unity
     internal sealed class StreetOverlay
     {
         private readonly VisualElement prompt;
+        private readonly VisualElement notice;
+        private readonly Label contactName;
+        private float noticeSeconds;
         private readonly VisualElement meeting;
         private readonly VisualElement pause;
         private readonly Button resume;
@@ -25,6 +28,16 @@ namespace Berdates.Unity
             Text(prompt, "E", "key");
             Text(prompt, "Заговорити", "prompt-text");
             prompt.style.display = DisplayStyle.None;
+
+            notice = Row(root, "contact-notice");
+            notice.style.display = DisplayStyle.None;
+            var avatar = Row(notice, "contact-avatar");
+            avatar.Add(new Image { name = "contact-portrait", image = introduction.Portrait,
+                scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore });
+            var details = Row(notice, "contact-details");
+            contactName = Text(details, "", "contact-name");
+            Text(details, "Додано до контактів", "contact-status");
+            Row(Row(notice, "contact-badge"), "contact-check");
 
             meeting = Row(root, "greeting");
             meeting.AddToClassList("street-layer");
@@ -60,6 +73,22 @@ namespace Berdates.Unity
             prompt.style.display = available ? DisplayStyle.Flex : DisplayStyle.None;
             if (available)
                 prompt.style.left = Length.Percent(100 * Mathf.Clamp(viewportX, .22f, .78f));
+        }
+
+        public void ShowContact(string name)
+        {
+            contactName.text = name;
+            noticeSeconds = 4f;
+            notice.style.opacity = 1f;
+            notice.style.display = DisplayStyle.Flex;
+        }
+
+        public void UpdateNotice(bool walking, float seconds)
+        {
+            if (noticeSeconds <= 0) return;
+            if (walking) noticeSeconds -= seconds;
+            notice.style.display = walking && noticeSeconds > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            notice.style.opacity = Mathf.Clamp01(noticeSeconds / .35f);
         }
 
         public void ShowMeeting(bool active)

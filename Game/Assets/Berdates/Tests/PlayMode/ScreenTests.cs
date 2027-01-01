@@ -266,17 +266,93 @@ namespace Berdates.Tests
                     yield return null;
                 }
                 Assert.That(screen.Q<Button>("leave-meeting"), Is.Not.Null);
+                Assert.That(street.Contacts, Is.Empty);
                 Keys();
                 yield return null;
                 Keys(Key.Enter, Key.E);
                 yield return null;
                 Assert.That(street.Walking, Is.True);
+                Assert.That(street.Contacts.Count, Is.EqualTo(1));
+                Assert.That(street.Contacts[StreetCrowd.CompanionId], Is.EqualTo("Лада"));
                 Assert.That(walker.Position, Is.EqualTo(position));
                 Assert.That(Camera.main.transform.rotation, Is.EqualTo(look));
                 Assert.That(lada.position, Is.EqualTo(people[0]));
                 yield return null;
                 Assert.That(street.InMeeting, Is.False, "Held key reopened a greeting");
                 Assert.That(lada.position.z, Is.LessThan(people[0].z));
+            }
+            finally
+            {
+                street.SetPaused(false);
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.RemoveDevice(keyboard);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator KeyboardIntroductionReturnsControlAndKeepsOneContact()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            var root = street.GetComponent<UIDocument>().rootVisualElement;
+            var notice = root.Q("contact-notice");
+            var walker = street.Walker;
+            var camera = Camera.main.transform;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            IEnumerator Tap(params Key[] keys)
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys));
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+            }
+            try
+            {
+                walker.BobEnabled = false;
+                for (int i = 0; i < 110; i++) walker.Move(Vector2.up, Vector2.zero, true, 1f / 60);
+                walker.Move(Vector2.zero, new Vector2(8, -3), false, 1f / 60);
+                yield return null;
+                var position = walker.Position;
+                var eye = camera.position;
+                var facing = camera.rotation;
+                yield return Tap(Key.E);
+                Assert.That(street.InMeeting, Is.True);
+                yield return Tap(Key.Enter);
+                yield return Tap(Key.Digit1, Key.W, Key.D);
+                Assert.That(root.Q<Label>("intro-line").text, Does.Contain("п’ять вікон"));
+                Assert.That(walker.Position, Is.EqualTo(position));
+                for (int i = 0; i < 5; i++) yield return Tap(Key.Enter);
+                Assert.That(root.Q<Button>("leave-meeting"), Is.Not.Null);
+                yield return Tap(Key.Escape);
+                Assert.That(street.Paused, Is.True);
+                Assert.That(street.Contacts, Is.Empty);
+                yield return Tap(Key.Escape);
+                Assert.That(street.Contacts, Is.Empty);
+                InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(320, 210) });
+                yield return Tap(Key.Enter, Key.W);
+                Assert.That(street.Walking, Is.True);
+                Assert.That(walker.Position, Is.EqualTo(position));
+                Assert.That(camera.position, Is.EqualTo(eye));
+                Assert.That(camera.rotation, Is.EqualTo(facing));
+                Assert.That(street.Contacts.Count, Is.EqualTo(1));
+                Assert.That(street.Contacts["lada"], Is.EqualTo("Лада"));
+                Assert.That(notice.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(root.Q("speak-prompt").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(95, 0) });
+                yield return Tap(Key.S);
+                Assert.That(walker.Position.z, Is.LessThan(position.z));
+                Assert.That(camera.rotation, Is.Not.EqualTo(facing));
+                yield return Tap(Key.F4);
+                Assert.That(notice.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                yield return Tap(Key.F4);
+                Assert.That(street.Walking, Is.True);
+                Assert.That(notice.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                yield return new UnityEngine.WaitForSeconds(4.1f);
+                Assert.That(notice.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                Assert.That(street.Contacts.Count, Is.EqualTo(1));
+                Assert.That(street.Contacts["lada"], Is.EqualTo("Лада"));
             }
             finally
             {

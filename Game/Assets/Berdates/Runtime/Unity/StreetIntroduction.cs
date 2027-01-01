@@ -10,17 +10,21 @@ namespace Berdates.Unity
     public sealed class StreetIntroduction : ScriptableObject
     {
         [SerializeField] private string characterId;
+        [SerializeField] private string contactName;
         [SerializeField] private string locationId;
         [SerializeField] private InkFile story;
         [SerializeField] private Texture2D portrait;
         [SerializeField] private Texture2D backdrop;
         public Texture2D Portrait => portrait;
         public Texture2D Backdrop => backdrop;
+        public string ContactName => contactName;
 
         public void ValidateFor(string character, string location)
         {
             if (characterId != character || locationId != location)
                 throw new InvalidOperationException("Introduction does not match the person and street.");
+            if (string.IsNullOrWhiteSpace(contactName))
+                throw new InvalidOperationException("Introduction needs a contact name.");
             if (portrait == null || backdrop == null || story == null || string.IsNullOrEmpty(story.storyJson))
                 throw new InvalidOperationException("Introduction needs a portrait, backdrop and compiled story.");
         }

@@ -104,12 +104,13 @@ function Invoke-BerdatesStep([string]$task) {
             !(Select-String -LiteralPath $log -SimpleMatch "CROWD PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "GREETING PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "INTRO PASS") -or
+            !(Select-String -LiteralPath $log -SimpleMatch "CONTACT PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "SAMPLE PASS")) {
-            throw "Missing street, crowd, greeting, introduction or dialogue result. Check the current build and $log"
+            throw "Missing street, crowd, greeting, introduction, contact or dialogue result. Check the current build and $log"
         }
         if ($task -eq "Frames") {
             $required = @("Street", "NearLada", "River", "Return", "Oncoming", "Missed", "SecondPass",
-                "Paused", "Greeting", "IntroChoice", "IntroReply", "IntroHurry", "IntroInvitation")
+                "Paused", "Greeting", "IntroChoice", "IntroReply", "IntroHurry", "IntroInvitation", "ContactAdded")
             $frames = foreach ($name in $required) {
                 $image = Get-Item -LiteralPath (Join-Path $logs "$name.png")
                 if ($image.LastWriteTimeUtc -lt $started) { throw "Stale frame $name" }
@@ -153,6 +154,7 @@ function Invoke-BerdatesStep([string]$task) {
         foreach ($case in @("StreetStopsAtLadaRailPlantersAndFacade","StreetFurnitureBlocksMovement",
             "MissedCompanionReturnsWithinReach","CrowdReusesWalkersAndKeepsClearOfWaitingPlayer",
             "GreetingRequiresProximityViewAndClearSight","PausedStreetAndGreetingConsumeOneKeyPressAtATime",
+            "KeyboardIntroductionReturnsControlAndKeepsOneContact",
             "PausedPreviewKeepsReplyAndRestoresFocus",
             "SpeedIsIndependentOfDiagonalInputPitchAndBobbing","StreetMouseKeyboardAndDialogueKeepSeparateControls")) {
             $tests = $run.SelectNodes(".//test-case[@name='$case']")
