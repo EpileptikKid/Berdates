@@ -12,7 +12,9 @@
 
 У [BD-010](https://github.com/EpileptikKid/Berdates/issues/10) повідомлення після зустрічі враховує, що Ярина розповіла саме цій людині. [Як порівняти повідомлення Лади](../../README.md#як-перевірити-повідомлення-лади).
 
-У [BD-011](https://github.com/EpileptikKid/Berdates/issues/11) діалог можна [зберегти та відновити після перезапуску](../../README.md#як-перевірити-збереження) на запитанні, реакції й повідомленні. Далі в [BD-012](https://github.com/EpileptikKid/Berdates/issues/12) автоматизуємо порівняння двох гілок з одного збереження без графіки.
+У [BD-011](https://github.com/EpileptikKid/Berdates/issues/11) діалог можна [зберегти та відновити після перезапуску](../../README.md#як-перевірити-збереження) на запитанні, реакції й повідомленні.
+
+У [BD-012](https://github.com/EpileptikKid/Berdates/issues/12) [тести без графіки](../../README.md#як-перевірити-дві-гілки) охоплюють чотири стани знань. Дві гілки проходять з одного збереження в обох порядках. Далі в [BD-013](https://github.com/EpileptikKid/Berdates/issues/13) підготуємо незалежний плейтест.
 
 **[Задачі в GitHub](https://github.com/EpileptikKid/Berdates/issues) · [Етапи Т0–Т5](https://github.com/EpileptikKid/Berdates/milestones) · [Цикл 02](https://github.com/EpileptikKid/Berdates/issues?q=is%3Aissue%20label%3Acycle-02%20sort%3Acreated-asc)**
 
