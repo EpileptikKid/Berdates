@@ -95,12 +95,22 @@ function Invoke-BerdatesStep([string]$task) {
         return
     }
     if ($task -in @("Player","Frames")) {
+        $started = [DateTime]::UtcNow
         $arguments = @("-sampleCheck","-logFile",$log,"-screen-fullscreen","0",
             "-screen-width","1280","-screen-height","720")
         if ($task -eq "Frames") { $arguments += "-sampleFrames" }
         Invoke-BerdatesProcess $player $arguments $log
-        if (!(Select-String -LiteralPath $log -SimpleMatch "SAMPLE PASS")) {
-            throw "Missing player result. See $log"
+        if (!(Select-String -LiteralPath $log -SimpleMatch "STREET PASS") -or
+            !(Select-String -LiteralPath $log -SimpleMatch "SAMPLE PASS")) {
+            throw "Missing street or dialogue result. Check the current build and $log"
+        }
+        if ($task -eq "Frames") {
+            $frames = foreach ($name in @("Street", "NearLada", "River", "Return")) {
+                $image = Get-Item -LiteralPath (Join-Path $logs "$name.png")
+                if ($image.LastWriteTimeUtc -lt $started) { throw "Stale frame $name" }
+                (Get-FileHash -LiteralPath $image.FullName).Hash
+            }
+            if (@($frames | Sort-Object -Unique).Count -ne 4) { throw "Repeated street frame" }
         }
         Write-Host "PASS player smoke"
         return
@@ -126,6 +136,16 @@ function Invoke-BerdatesStep([string]$task) {
         # A green run without one of the required branch tests is incomplete.
         foreach ($case in @("QA02_A_Skipped","QA02_B_Daytime","QA02_C_Then_D","QA02_D_Then_C")) {
             $tests = $run.SelectNodes(".//test-case[@classname='Berdates.Tests.DialogueSlotTests' and @name='$case']")
+            if ($tests.Count -ne 1 -or $tests[0].result -ne "Passed") {
+                throw "Expected one passing $case test. See $report"
+            }
+            Write-Host "PASS $case"
+        }
+    }
+    if ($task -eq "PlayMode") {
+        foreach ($case in @("StreetStopsAtLadaRailPlantersAndFacade","StreetFurnitureBlocksMovement",
+            "SpeedIsIndependentOfDiagonalInputPitchAndBobbing","StreetMouseKeyboardAndDialogueKeepSeparateControls")) {
+            $tests = $run.SelectNodes(".//test-case[@name='$case']")
             if ($tests.Count -ne 1 -or $tests[0].result -ne "Passed") {
                 throw "Expected one passing $case test. See $report"
             }

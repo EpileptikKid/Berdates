@@ -18,9 +18,11 @@
 
 У [BD-013](https://github.com/EpileptikKid/Berdates/issues/13) підготовлено [сценарій закритого плейтесту](../07-Testing/Playtest/Observer.md), інструкцію й порожній бланк. Проходження повного маршруту заплановано в [BD-038](#BD-038) після підготовки збірки Т2.
 
-У [BD-014](https://github.com/EpileptikKid/Berdates/issues/14) завершено [огляд Т1](../09-Development/Sprint-02.md). Для двох відповідей із того самого збереження результати Windows-збірки збігаються із симуляцією. На Т2 залишаємо Ink. Наступна задача — [BD-015](#BD-015), тестова вулиця й керування від першої особи.
+У [BD-014](https://github.com/EpileptikKid/Berdates/issues/14) завершено [огляд Т1](../09-Development/Sprint-02.md). Для двох відповідей із того самого збереження результати Windows-збірки збігаються із симуляцією. На Т2 залишаємо Ink.
 
-**[Задачі в GitHub](https://github.com/EpileptikKid/Berdates/issues) · [Етапи Т0–Т5](https://github.com/EpileptikKid/Berdates/milestones) · [Цикл 02](https://github.com/EpileptikKid/Berdates/issues?q=is%3Aissue%20label%3Acycle-02%20sort%3Acreated-asc)**
+У [BD-015](https://github.com/EpileptikKid/Berdates/issues/15) відкрито [тестову набережну](../../README.md#прогулянка) для ходьби та бігу від першої особи. Лада стоїть на маршруті. `F4` перемикає демонстраційні режими. Наступна задача — [BD-016](#BD-016), рух перехожих.
+
+**[Задачі в GitHub](https://github.com/EpileptikKid/Berdates/issues) · [Етапи Т0–Т5](https://github.com/EpileptikKid/Berdates/milestones) · [Цикл 03](https://github.com/EpileptikKid/Berdates/issues?q=is%3Aissue%20label%3Acycle-03%20sort%3Acreated-asc)**
 
 У таблицях нижче кожен номер BD відкриває відповідну картку GitHub. У колонці «Після» посилання ведуть до попередніх задач у цьому документі. Поточний стан роботи дивись у картці.
 

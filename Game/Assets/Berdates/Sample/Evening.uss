@@ -1,8 +1,52 @@
 .screen {
+    flex-grow: 1;
     justify-content: space-between;
     align-items: center;
     padding: 26px 38px 35px;
     color: rgb(255, 246, 230);
+}
+#street {
+    flex-grow: 1;
+    align-items: center;
+    justify-content: space-between;
+    padding: 28px 36px;
+    color: rgb(255,246,230);
+}
+#street .unity-label {
+    -unity-text-generator: standard;
+}
+#street-title {
+    align-self: flex-start;
+    border-left-width: 3px;
+    border-left-color: rgb(255,199,115);
+    padding: 0 12px;
+    font-size: 12px;
+    letter-spacing: 2px;
+    -unity-font-style: bold;
+    text-shadow: 0 1px 5px rgba(41,20,54,.95);
+}
+#street-name {
+    font-size: 25px;
+    letter-spacing: 0;
+}
+#walk-controls, #mouse-unlocked {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 10px;
+    color: rgb(255,246,230);
+    background-color: rgba(30,22,45,.88);
+    padding: 6px 12px;
+    font-size: 15px;
+}
+#mouse-unlocked {
+    padding: 13px 20px;
+}
+#walk-controls .hotkey {
+    color: rgb(255,206,129);
+    -unity-font-style: bold;
+    margin: 5px 4px 5px 16px;
 }
 /* Unity 6000.7.1f1 can stretch individual glyphs with Advanced text generation. */
 .screen .unity-label {

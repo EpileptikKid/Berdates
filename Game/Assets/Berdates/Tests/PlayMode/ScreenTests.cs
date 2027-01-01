@@ -7,6 +7,9 @@ using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using Camera = UnityEngine.Camera;
+using Vector2 = UnityEngine.Vector2;
+using Vector3 = UnityEngine.Vector3;
 
 namespace Berdates.Tests
 {
@@ -26,12 +29,82 @@ namespace Berdates.Tests
         }
 
         [UnityTest]
+        public IEnumerator StreetStopsAtLadaRailPlantersAndFacade()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            street.ReadDevices = false;
+            yield return SampleCheck.WalkStreet(street, null);
+        }
+
+        [UnityTest]
+        public IEnumerator SpeedIsIndependentOfDiagonalInputPitchAndBobbing()
+        {
+            Vector3 withBob = default;
+            foreach (bool bobbing in new[] { true, false })
+            {
+                yield return SceneManager.LoadSceneAsync("FirstEncounter");
+                yield return null;
+                var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+                street.ReadDevices = false;
+                var walk = street.Walker;
+                walk.BobEnabled = bobbing;
+                const float dt = 1f / 60;
+                walk.Move(Vector2.zero, new Vector2(0, 130), false, dt);
+                Assert.That(Camera.main.transform.forward.y, Is.InRange(.98f, .99f));
+                var start = walk.Position;
+                float peak = 0;
+                for (int i = 0; i < 60; i++)
+                {
+                    walk.Move(Vector2.up, Vector2.zero, false, dt);
+                    float offset = Camera.main.transform.position.y - walk.Position.y - FirstPersonWalk.EyeHeight;
+                    peak = System.Math.Max(peak, System.Math.Abs(offset));
+                }
+                Assert.That(walk.Position.z - start.z, Is.EqualTo(FirstPersonWalk.WalkSpeed).Within(.01f));
+                Assert.That(peak > .01f, Is.EqualTo(bobbing));
+                var turn = walk.Position;
+                for (int i = 0; i < 18; i++)
+                    walk.Move(Vector2.one, Vector2.zero, true, dt);
+                Assert.That(Vector3.Distance(turn, walk.Position),
+                    Is.EqualTo(FirstPersonWalk.RunSpeed * .3f).Within(.01f));
+                if (bobbing) withBob = walk.Position;
+                else Assert.That(Vector3.Distance(walk.Position, withBob), Is.LessThan(.002f));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator StreetFurnitureBlocksMovement()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            street.ReadDevices = false;
+            var walk = street.Walker;
+            void Run(Vector2 direction, int frames)
+            {
+                for (int i = 0; i < frames; i++) walk.Move(direction, Vector2.zero, true, 1f/60);
+            }
+            Run(Vector2.up, 30);
+            Run(Vector2.left, 40);
+            Assert.That(walk.Position.x, Is.InRange(-2.17f,-2.03f), "Tree at 4 m");
+            Run(Vector2.right, 21);
+            Run(Vector2.up, 37);
+            Run(Vector2.right, 37);
+            Assert.That(walk.Position.x, Is.InRange(1.47f,1.62f), "Bench at 7 m");
+            Run(Vector2.up, 38);
+            Run(Vector2.right, 25);
+            Assert.That(walk.Position.x, Is.InRange(1.91f,2.05f), "Lamp at 10 m");
+        }
+
+        [UnityTest]
         public IEnumerator PublicSceneSupportsAllWalksAndReplay()
         {
             yield return SceneManager.LoadSceneAsync("FirstEncounter");
             yield return null;
             var view = UnityEngine.Object.FindAnyObjectByType<Encounter>();
-            Assert.That(view, Is.Not.Null);
+            view.GetComponent<StreetDemo>().SetWalking(false);
+            yield return null;
             yield return SampleCheck.WalkRoutes(view, null);
         }
     }
@@ -40,11 +113,53 @@ namespace Berdates.Tests
     public sealed class WalkInputTests : InputTestFixture
     {
         [UnityTest]
+        public IEnumerator StreetMouseKeyboardAndDialogueKeepSeparateControls()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                yield return null;
+                var before = street.Walker.Position;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W, Key.LeftShift, Key.B));
+                InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(120,0) });
+                yield return null;
+                Assert.That(street.Walker.BobEnabled, Is.False);
+                Assert.That(street.Walker.Position.z, Is.GreaterThan(before.z));
+                var direction = Camera.main.transform.forward;
+                Assert.That(direction.x, Is.GreaterThan(.1f));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.F4));
+                yield return null;
+                Assert.That(street.Walking, Is.False);
+                var stop = street.Walker.Position;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W, Key.B));
+                yield return null;
+                Assert.That(street.Walker.Position, Is.EqualTo(stop));
+                Assert.That(street.Walker.BobEnabled, Is.False);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.F4));
+                yield return null;
+                Assert.That(street.Walking);
+                Assert.That(street.Walker.Position, Is.EqualTo(stop));
+                Assert.That(Camera.main.transform.forward, Is.EqualTo(direction));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.RemoveDevice(keyboard);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator QuickLoadRestoresWalkButtonsAndFocusedReply()
         {
             yield return SceneManager.LoadSceneAsync("FirstEncounter");
             yield return null;
             var view = UnityEngine.Object.FindAnyObjectByType<Encounter>();
+            view.GetComponent<StreetDemo>().SetWalking(false);
+            yield return null;
             var screen = view.GetComponent<UIDocument>().rootVisualElement;
             var run = System.Guid.NewGuid();
             view.UseTemporarySlot(run);
@@ -85,8 +200,10 @@ namespace Berdates.Tests
         {
             yield return SceneManager.LoadSceneAsync("FirstEncounter");
             yield return null;
-            var screen = UnityEngine.Object.FindAnyObjectByType<Encounter>()
-                .GetComponent<UIDocument>().rootVisualElement;
+            var dialogue = UnityEngine.Object.FindAnyObjectByType<Encounter>();
+            dialogue.GetComponent<StreetDemo>().SetWalking(false);
+            yield return null;
+            var screen = dialogue.GetComponent<UIDocument>().rootVisualElement;
             var keyboard = InputSystem.AddDevice<Keyboard>();
             try
             {

@@ -28,12 +28,21 @@ namespace Berdates.Unity
 
         private void Start()
         {
-            root = GetComponent<UIDocument>().rootVisualElement;
-            root.styleSheets.Add(style);
+            var panel = GetComponent<UIDocument>().rootVisualElement;
+            panel.styleSheets.Add(style);
+            root = new VisualElement { name = "dialogue" };
+            panel.Add(root);
             root.AddToClassList("screen");
             slot = new DialogueSlot(Path.Combine(Application.persistentDataPath, "Sample", "FirstEncounter"),
                 story.storyJson, CompanionId);
             Restart();
+        }
+
+        public void SetVisible(bool visible)
+        {
+            enabled = visible;
+            root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            if (visible) root.Q<Button>(focusedAction)?.Focus();
         }
 
         private void Restart()
