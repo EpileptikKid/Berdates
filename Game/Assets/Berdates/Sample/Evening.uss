@@ -25,6 +25,42 @@
     letter-spacing: 2px;
     -unity-font-style: bold;
 }
+.slot-controls {
+    flex-direction: row;
+    align-items: center;
+}
+.slot-button {
+    flex-direction: row;
+    margin: 0 3px;
+    padding: 6px 12px;
+    border-radius: 7px;
+    border-width: 1px;
+    border-color: rgba(255, 225, 221, 0.24);
+    background-color: rgba(34, 23, 48, 0.76);
+    color: rgb(255, 246, 230);
+}
+.slot-button:hover {
+    background-color: rgb(83, 56, 79);
+    border-color: rgb(246, 190, 131);
+}
+.slot-button .key {
+    min-width: 0;
+    font-size: 14px;
+    -unity-font-style: bold;
+}
+.slot-label {
+    font-size: 15px;
+}
+#slot-status {
+    position: absolute;
+    top: 78px;
+    align-self: center;
+    padding: 8px 16px;
+    border-radius: 7px;
+    background-color: rgba(29, 22, 45, 0.94);
+    color: rgb(255, 229, 195);
+    font-size: 16px;
+}
 .card {
     width: 92%;
     max-width: 918px;

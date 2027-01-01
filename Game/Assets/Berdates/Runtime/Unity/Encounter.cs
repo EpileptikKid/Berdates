@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Berdates.Adapters;
 using Berdates.Core;
 using Ink.UnityIntegration;
@@ -17,7 +18,10 @@ namespace Berdates.Unity
         [SerializeField] private InkFile story;
         [SerializeField] private StyleSheet style;
         private Walk walk = Walk.Sunset;
-        private IStorySession session;
+        private const string CompanionId = "lada";
+        private InkSession session;
+        private DialogueSlot slot;
+        private string focusedAction;
         private VisualElement root;
         private DialogueFrame shown;
         private int lastAction = -1;
@@ -27,6 +31,8 @@ namespace Berdates.Unity
             root = GetComponent<UIDocument>().rootVisualElement;
             root.styleSheets.Add(style);
             root.AddToClassList("screen");
+            slot = new DialogueSlot(Path.Combine(Application.persistentDataPath, "Sample", "FirstEncounter"),
+                story.storyJson, CompanionId);
             Restart();
         }
 
@@ -39,8 +45,56 @@ namespace Berdates.Unity
                 Walk.Sunset => BankMemory.ObservedSunset("bank.sunset.day1"),
                 _ => throw new ArgumentOutOfRangeException()
             };
-            session = new InkSession(story.storyJson, memory, "lada");
+            session = new InkSession(story.storyJson, memory, CompanionId);
             Render();
+        }
+
+        public void UseTemporarySlot(Guid run)
+        {
+            slot = new DialogueSlot(Path.Combine(Application.temporaryCachePath, "BerdatesTests", run.ToString("N")),
+                story.storyJson, CompanionId);
+        }
+
+        public bool SaveDialogue()
+        {
+            try
+            {
+                slot.Write(session, focusedAction);
+                Notify("Діалог збережено");
+                return true;
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException ||
+                                          error is InvalidDataException)
+            {
+                Debug.LogWarning("Dialogue save failed. " + error.Message, this);
+                Notify("Не вдалося зберегти діалог. Спробуй ще раз.");
+                return false;
+            }
+        }
+
+        public bool LoadDialogue(bool backup = false)
+        {
+            InkSession loaded;
+            string focus;
+            try
+            {
+                loaded = slot.Load(out focus, backup);
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException ||
+                                          error is InvalidDataException)
+            {
+                bool missing = error is FileNotFoundException || error is DirectoryNotFoundException;
+                if (!missing) Debug.LogWarning("Dialogue load failed. " + error.Message, this);
+                Notify(!backup && slot.HasBackup ? "Не вдалося відкрити слот. F8 — резервна копія." :
+                    missing ? "Збереження не знайдено" : "Не вдалося відновити розмову.");
+                return false;
+            }
+
+            session = loaded;
+            walk = loaded.Memory.SawSunset ? Walk.Sunset : loaded.Memory.VisitedBank ? Walk.Daytime : Walk.Skipped;
+            Render(focus);
+            Notify(backup ? "Відновлено резервну копію" : "Діалог відновлено");
+            return true;
         }
 
         public void PreviewWalk(Walk preset)
@@ -50,7 +104,9 @@ namespace Berdates.Unity
             Restart();
         }
 
-        public void Render()
+        public void Render() => Render(null);
+
+        private void Render(string focus)
         {
             var frame = session.Current;
             if (shown == frame) return;
@@ -60,6 +116,11 @@ namespace Berdates.Unity
             header.AddToClassList("header");
             root.Add(header);
             AddText(header, "BERDATES", "title");
+            var controls = new VisualElement();
+            controls.AddToClassList("slot-controls");
+            header.Add(controls);
+            AddSlotButton(controls, "save", "F5", "Зберегти", () => SaveDialogue());
+            AddSlotButton(controls, "load", "F9", "Завантажити", () => LoadDialogue());
             AddText(header, frame.IsMessage ? "БЕРДИЧІВ    /    21:36" : "НАБЕРЕЖНА    /    20:48", "location");
 
             var card = new VisualElement { name = frame.LineId };
@@ -85,8 +146,26 @@ namespace Berdates.Unity
             else
                 AddAction(card, "restart", "↵", "Повторити зустріч", () => Select(frame, null));
 
-            var first = card.Q<Button>();
+            var first = (string.IsNullOrEmpty(focus) ? null : card.Q<Button>(focus)) ?? card.Q<Button>();
+            focusedAction = first.name;
             first.schedule.Execute(() => first.Focus());
+        }
+
+        private void Notify(string text)
+        {
+            root.Q("slot-status")?.RemoveFromHierarchy();
+            var notice = new Label(text) { name = "slot-status", pickingMode = PickingMode.Ignore };
+            root.Add(notice);
+            notice.schedule.Execute(notice.RemoveFromHierarchy).StartingIn(3200);
+        }
+
+        private static void AddSlotButton(VisualElement parent, string name, string key, string text, Action action)
+        {
+            var button = new Button(action) { name = name, focusable = false };
+            button.AddToClassList("slot-button");
+            AddText(button, key, "key");
+            AddText(button, text, "slot-label");
+            parent.Add(button);
         }
 
         private static void AddText(VisualElement parent, string text, string type)
@@ -96,9 +175,10 @@ namespace Berdates.Unity
             parent.Add(label);
         }
 
-        private static void AddAction(VisualElement card, string id, string key, string text, Action action)
+        private void AddAction(VisualElement card, string id, string key, string text, Action action)
         {
             var button = new Button(action) { name = id };
+            button.RegisterCallback<FocusInEvent>(_ => focusedAction = id);
             button.AddToClassList("answer");
             AddText(button, key, "key");
             AddText(button, text, "reply");
@@ -130,7 +210,10 @@ namespace Berdates.Unity
             if (keyboard == null) return;
             if (keyboard.escapeKey.wasPressedThisFrame) Application.Quit();
 
-            if (keyboard.f1Key.wasPressedThisFrame) PreviewWalk(Walk.Skipped);
+            if (keyboard.f5Key.wasPressedThisFrame) SaveDialogue();
+            else if (keyboard.f9Key.wasPressedThisFrame) LoadDialogue();
+            else if (keyboard.f8Key.wasPressedThisFrame) LoadDialogue(true);
+            else if (keyboard.f1Key.wasPressedThisFrame) PreviewWalk(Walk.Skipped);
             else if (keyboard.f2Key.wasPressedThisFrame) PreviewWalk(Walk.Daytime);
             else if (keyboard.f3Key.wasPressedThisFrame) PreviewWalk(Walk.Sunset);
             else if (shown.Replies.Count > 0 && keyboard.digit1Key.wasPressedThisFrame)

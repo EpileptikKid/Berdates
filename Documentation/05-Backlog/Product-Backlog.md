@@ -10,7 +10,9 @@
 
 У [BD-009](https://github.com/EpileptikKid/Berdates/issues/9) одна дія оновлює реакцію та знання Лади. Після помилки в сценарії можна обрати іншу відповідь на те саме запитання.
 
-У [BD-010](https://github.com/EpileptikKid/Berdates/issues/10) повідомлення після зустрічі враховує, що Ярина розповіла саме цій людині. [Як порівняти повідомлення Лади](../../README.md#як-перевірити-повідомлення-лади). Далі в [BD-011](https://github.com/EpileptikKid/Berdates/issues/11) збережемо й відновимо діалог до та після вибору репліки.
+У [BD-010](https://github.com/EpileptikKid/Berdates/issues/10) повідомлення після зустрічі враховує, що Ярина розповіла саме цій людині. [Як порівняти повідомлення Лади](../../README.md#як-перевірити-повідомлення-лади).
+
+У [BD-011](https://github.com/EpileptikKid/Berdates/issues/11) діалог можна [зберегти та відновити після перезапуску](../../README.md#як-перевірити-збереження) на запитанні, реакції й повідомленні. Далі в [BD-012](https://github.com/EpileptikKid/Berdates/issues/12) автоматизуємо порівняння двох гілок з одного збереження без графіки.
 
 **[Задачі в GitHub](https://github.com/EpileptikKid/Berdates/issues) · [Етапи Т0–Т5](https://github.com/EpileptikKid/Berdates/milestones) · [Цикл 02](https://github.com/EpileptikKid/Berdates/issues?q=is%3Aissue%20label%3Acycle-02%20sort%3Acreated-asc)**
 

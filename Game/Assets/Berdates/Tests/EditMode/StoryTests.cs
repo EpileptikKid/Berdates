@@ -177,6 +177,49 @@ VAR attempted = false
             Assert.That(sketch.Text, Does.Contain("кеди").And.Not.Contain("крейди"));
         }
 
+        [Test]
+        public void RestoringTheQuestionKeepsTheVisibleChoicesAndTheirOrder()
+        {
+            var original = Start(BankMemory.ObservedSunset("bank.sunset.day1"));
+            var json = AssetDatabase.LoadAssetAtPath<InkFile>("Assets/Berdates/Sample/FirstEncounter.ink").storyJson;
+            var snapshot = original.Capture();
+            var restored = InkSession.Restore(json, "lada", snapshot);
+            Assert.That(restored.Current.Text, Is.EqualTo(original.Current.Text));
+            Assert.That(restored.Current.Revision, Is.Zero);
+            Assert.That(restored.Current.Replies.Count, Is.EqualTo(2));
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.That(restored.Current.Replies[i].Id, Is.EqualTo(original.Current.Replies[i].Id));
+                Assert.That(restored.Current.Replies[i].Text, Is.EqualTo(original.Current.Replies[i].Text));
+            }
+            Assert.That(restored.TrySelect(0, "share_sunset"));
+            Assert.That(restored.Memory.SourceFor("lada"), Is.Not.Null);
+            Assert.That(snapshot.history.Length, Is.EqualTo(1));
+            Assert.That(snapshot.disclosures, Is.Empty);
+        }
+
+        [Test]
+        public void RestoringAfterTheChoiceDoesNotRepeatAnyEffects()
+        {
+            var original = Start(BankMemory.ObservedSunset("bank.sunset.day1").ShareSunset("other", "earlier"));
+            var json = AssetDatabase.LoadAssetAtPath<InkFile>("Assets/Berdates/Sample/FirstEncounter.ink").storyJson;
+            Assert.That(original.TrySelect(0, "share_sunset"));
+            var restored = InkSession.Restore(json, "lada", original.Capture());
+            Assert.That(restored.Current.LineId, Is.EqualTo("sunset.reaction"));
+            Assert.That(restored.Memory.SourceFor("other"), Is.EqualTo("earlier"));
+            Assert.That(restored.Memory.SourceFor("lada"), Is.EqualTo("bank.question/share_sunset"));
+            Assert.That(restored.TrySelect(0, "share_sunset"), Is.False);
+            Assert.That(restored.TryAdvance(1));
+            var message = InkSession.Restore(json, "lada", restored.Capture());
+            Assert.That(message.Current.LineId, Is.EqualTo("sunset.message"));
+            Assert.That(message.TryAdvance(2), Is.False);
+            var saved = message.Capture();
+            Assert.That(saved.runId, Is.EqualTo(original.Capture().runId));
+            Assert.That(saved.history[1].replyId, Is.EqualTo("share_sunset"));
+            Assert.That(saved.history.Length, Is.EqualTo(3));
+            Assert.That(System.Array.FindAll(saved.history, turn => turn.isMessage).Length, Is.EqualTo(1));
+        }
+
         [TestCase("share_sunset", "sunset", "термос")]
         [TestCase("ask_sketch", "sketch", "кеди")]
         [TestCase("mention_visit", "visit", "крейди")]

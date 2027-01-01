@@ -9,23 +9,83 @@ namespace Berdates.Adapters
     {
         private readonly string storyJson;
         private readonly string companionId;
+        private readonly string runId;
+        private readonly List<DialogueSnapshot.Turn> history = new List<DialogueSnapshot.Turn>();
         private Story story;
         private (DialogueFrame Frame, BankMemory Memory) committed;
         public DialogueFrame Current => committed.Frame;
         public BankMemory Memory => committed.Memory;
         public string LastError { get; private set; }
 
-        public InkSession(string json, BankMemory walk, string companionId)
+        private InkSession(string json, string companionId, string runId)
         {
             if (string.IsNullOrWhiteSpace(companionId))
                 throw new ArgumentException("Missing companion.", nameof(companionId));
-            if (walk == null) throw new ArgumentNullException(nameof(walk));
             this.companionId = companionId;
+            this.runId = runId;
             storyJson = json;
             story = new Story(json);
+        }
+
+        public InkSession(string json, BankMemory walk, string companionId)
+            : this(json, companionId, Guid.NewGuid().ToString("N"))
+        {
+            if (walk == null) throw new ArgumentNullException(nameof(walk));
             story.variablesState["visited_bank"] = walk.VisitedBank;
             story.variablesState["saw_sunset"] = walk.SawSunset;
-            committed = (ReadLine(0, walk), walk);
+            Commit(ReadLine(0, walk), walk, null);
+        }
+
+        public DialogueSnapshot Capture() => new DialogueSnapshot
+        {
+            schemaVersion = DialogueSnapshot.Schema,
+            storyRevision = DialogueSnapshot.Fingerprint(storyJson),
+            runId = runId,
+            companionId = companionId,
+            visitedBank = Memory.VisitedBank,
+            experienceId = Memory.ExperienceId,
+            disclosures = Memory.CaptureDisclosures(),
+            inkState = story.state.ToJson(),
+            revision = Current.Revision,
+            history = history.ToArray()
+        };
+
+        public static InkSession Restore(string json, string companionId, DialogueSnapshot snapshot)
+        {
+            if (snapshot == null || snapshot.schemaVersion != DialogueSnapshot.Schema ||
+                snapshot.storyRevision != DialogueSnapshot.Fingerprint(json) ||
+                snapshot.companionId != companionId || !Guid.TryParseExact(snapshot.runId, "N", out _))
+                throw new FormatException("Incompatible dialogue snapshot.");
+            if (snapshot.history == null || snapshot.revision < 0 ||
+                snapshot.history.Length != snapshot.revision + 1 || string.IsNullOrEmpty(snapshot.inkState))
+                throw new FormatException("Incomplete dialogue snapshot.");
+
+            var memory = BankMemory.Restore(snapshot.visitedBank, snapshot.experienceId, snapshot.disclosures);
+            var session = new InkSession(json, companionId, snapshot.runId);
+            session.story.state.LoadJson(snapshot.inkState);
+            // Observe the loaded output. Neither Continue nor Commit may run during restore.
+            var frame = session.CurrentOutput(snapshot.revision);
+            var last = snapshot.history[snapshot.revision];
+            var vars = session.story.variablesState;
+            if (last.lineId != frame.LineId || last.text != frame.Text || last.speaker != frame.Speaker ||
+                last.isMessage != frame.IsMessage || !Equals(vars["visited_bank"], memory.VisitedBank) ||
+                !Equals(vars["saw_sunset"], memory.SawSunset) ||
+                !Equals(vars["told_companion"], memory.SourceFor(companionId) != null))
+                throw new FormatException("Ink, history and memory disagree.");
+
+            session.history.AddRange(snapshot.history);
+            session.committed = (frame, memory);
+            return session;
+        }
+
+        private void Commit(DialogueFrame frame, BankMemory memory, Reply reply)
+        {
+            history.Add(new DialogueSnapshot.Turn
+            {
+                lineId = frame.LineId, speaker = frame.Speaker, text = frame.Text,
+                isMessage = frame.IsMessage, replyId = reply?.Id, replyText = reply?.Text
+            });
+            committed = (frame, memory);
         }
 
         public bool TrySelect(int revision, string choiceId)
@@ -48,16 +108,17 @@ namespace Berdates.Adapters
             try
             {
                 var memory = Memory;
+                Reply reply = null;
                 if (replyIndex.HasValue)
                 {
-                    var reply = Current.Replies[replyIndex.Value];
+                    reply = Current.Replies[replyIndex.Value];
                     if (reply.Id == "share_sunset")
                         memory = memory.ShareSunset(companionId, Current.LineId + "/" + reply.Id);
                     story.ChooseChoiceIndex(replyIndex.Value);
                 }
 
                 var next = ReadLine(Current.Revision + 1, memory);
-                committed = (next, memory);
+                Commit(next, memory, reply);
                 return true;
             }
             catch (Exception error)
@@ -80,7 +141,13 @@ namespace Berdates.Adapters
         {
             // Ink may look ahead while reading the reaction. Use the same snapshot as the frame.
             story.variablesState["told_companion"] = memory.SourceFor(companionId) != null;
-            string text = story.Continue().Trim();
+            story.Continue();
+            return CurrentOutput(revision);
+        }
+
+        private DialogueFrame CurrentOutput(int revision)
+        {
+            string text = story.currentText.Trim();
             var tags = story.currentTags;
             var replies = new List<Reply>();
             foreach (var option in story.currentChoices)
