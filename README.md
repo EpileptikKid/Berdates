@@ -41,6 +41,7 @@ Set-Location Berdates
 ```
 
 - `Core` компілює ядро без Unity та Ink і перевіряє діалог, особистий досвід і знання окремих персонажів. Ці тести також запускає [GitHub Actions](.github/workflows/sample.yml).
+- `EditMode` перевіряє вибір у справжньому сценарії та відновлення після помилки на окремому тестовому діалозі. Після невдалої відповіді інша гілка має бачити попередні значення змінних Ink і знань Лади.
 - `All` послідовно виконує `Core`, `EditMode`, `PlayMode`, `Build` і `Player`. Кожен етап можна запустити окремо. Збірка потрапляє до `Builds\Windows`. Тест `Player` автоматично проходить чотири [контрольні випадки](Documentation/05-Backlog/Product-Backlog.md#US-03) й закриває гру.
 - `Frames` додатково зберігає кадри вибору (`Skipped.png`, `Daytime.png`, `Encounter.png`) та повідомлень (`sketch.png`, `visit.png`, `sunset.png`) в `Artifacts`. Читабельність тексту перевіряємо візуально.
 - Якщо Unity встановлено в іншому місці, додай параметр `-UnityPath` із повним шляхом до `Unity.exe`.
@@ -51,11 +52,15 @@ Set-Location Berdates
 | --- | --- |
 | [Сценарій](Game/Assets/Berdates/Sample/FirstEncounter.ink) | Текст і розгалуження. Зберігай теги `id`, `speaker` і `message` та налаштування головної історії у `.ink.meta` |
 | [Core](Game/Assets/Berdates/Runtime/Core) | Знімок поточної репліки, перевірка версії вибору й [пам’ять про прогулянку](Game/Assets/Berdates/Runtime/Core/BankMemory.cs) |
-| [Adapters](Game/Assets/Berdates/Runtime/Adapters) | Перехід від ідентифікаторів до індексів Ink, читання наступного кроку |
+| [Adapters](Game/Assets/Berdates/Runtime/Adapters) | Перевірка вибору, одночасне оновлення репліки й пам’яті, відновлення стану Ink після помилки |
 | [Unity](Game/Assets/Berdates/Runtime/Unity) | Показ діалогу через UI Toolkit, керування і побудова тимчасової набережної |
 | [Тести](Game/Assets/Berdates/Tests) | Компіляція сценарію, зміст відповідей і проходження сцени |
 | [План](Documentation/05-Backlog/Product-Backlog.md) | Задачі, залежності й критерії приймання |
 | [Перша перевірка](Documentation/09-Development/Sprint-01.md) | Межі прототипу, результати та наступне рішення |
+
+### Якщо перехід у діалозі не вдався
+
+У разі помилки в наступній репліці Unity залишає поточний екран і виводить у Console попередження `Dialogue step cancelled` з ідентифікатором репліки та причиною. Повторне натискання зі старого екрана ігнорується без попередження. Копія стану Ink існує в оперативній пам’яті лише на час переходу. Після закриття гри відновити розмову поки що неможливо.
 
 ## Межі публічного прикладу
 

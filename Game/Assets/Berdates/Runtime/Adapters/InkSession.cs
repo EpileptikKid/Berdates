@@ -7,45 +7,73 @@ namespace Berdates.Adapters
 {
     public sealed class InkSession : IStorySession
     {
-        private readonly Story story;
+        private readonly string storyJson;
         private readonly string companionId;
-        public DialogueFrame Current { get; private set; }
-        public BankMemory Memory { get; private set; }
+        private Story story;
+        private (DialogueFrame Frame, BankMemory Memory) committed;
+        public DialogueFrame Current => committed.Frame;
+        public BankMemory Memory => committed.Memory;
+        public string LastError { get; private set; }
 
         public InkSession(string json, BankMemory walk, string companionId)
         {
             if (string.IsNullOrWhiteSpace(companionId))
                 throw new ArgumentException("Missing companion.", nameof(companionId));
+            if (walk == null) throw new ArgumentNullException(nameof(walk));
             this.companionId = companionId;
-            Memory = walk ?? throw new ArgumentNullException(nameof(walk));
+            storyJson = json;
             story = new Story(json);
             story.variablesState["visited_bank"] = walk.VisitedBank;
             story.variablesState["saw_sunset"] = walk.SawSunset;
-            Current = ReadLine(0);
+            committed = (ReadLine(0), walk);
         }
 
         public bool TrySelect(int revision, string choiceId)
         {
+            LastError = null;
             int index = Current.FindReply(revision, choiceId);
-            if (index < 0)
-                return false;
-
-            var memory = choiceId == "share_sunset"
-                ? Memory.ShareSunset(companionId, Current.LineId + "/" + choiceId)
-                : Memory;
-            story.ChooseChoiceIndex(index);
-            Current = ReadLine(revision + 1);
-            Memory = memory;
-            return true;
+            return index >= 0 && TryStep(index);
         }
 
         public bool TryAdvance(int revision)
         {
-            if (revision != Current.Revision || !Current.CanAdvance)
-                return false;
+            LastError = null;
+            return revision == Current.Revision && Current.CanAdvance && TryStep(null);
+        }
 
-            Current = ReadLine(revision + 1);
-            return true;
+        private bool TryStep(int? replyIndex)
+        {
+            // ChooseChoiceIndex and Continue mutate Ink before we can validate the next frame.
+            var checkpoint = story.state.ToJson();
+            try
+            {
+                var memory = Memory;
+                if (replyIndex.HasValue)
+                {
+                    var reply = Current.Replies[replyIndex.Value];
+                    if (reply.Id == "share_sunset")
+                        memory = memory.ShareSunset(companionId, Current.LineId + "/" + reply.Id);
+                    story.ChooseChoiceIndex(replyIndex.Value);
+                }
+
+                var next = ReadLine(Current.Revision + 1);
+                committed = (next, memory);
+                return true;
+            }
+            catch (Exception error)
+            {
+                // A failed Continue can leave errors on the runtime. Load the saved position
+                // on a clean story without reading another line or replaying the choice.
+                var restored = new Story(storyJson);
+                restored.state.LoadJson(checkpoint);
+                story = restored;
+                if (!(error is StoryException || error is FormatException ||
+                      error is ArgumentException || error is InvalidOperationException))
+                    throw;
+
+                LastError = Current.LineId + ": " + error.Message;
+                return false;
+            }
         }
 
         private DialogueFrame ReadLine(int revision)

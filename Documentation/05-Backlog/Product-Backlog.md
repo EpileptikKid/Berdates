@@ -6,7 +6,9 @@
 
 **Стан на 1 січня 2027 року.** [BD-001](#BD-001)–[BD-007](#BD-007) реалізовано й технічно перевірено в [першому коміті](https://github.com/EpileptikKid/Berdates/commit/62bb48245566f8ab9fa7423fe82403b027b8aaf8). Результати, обмеження та відкриті перевірки наведено у [звіті першого циклу](../09-Development/Sprint-01.md).
 
-У [BD-008](https://github.com/EpileptikKid/Berdates/issues/8) розділено візит на берег, спостереження заходу й знання Лади. У [тестовій сцені](../../README.md#як-зіграти) клавіші `F1`–`F3` задають результат прогулянки до вибору репліки. Далі в [BD-009](https://github.com/EpileptikKid/Berdates/issues/9) перевіряємо повторне введення й відновлення попереднього вибору, якщо застосувати наслідки репліки не вдалося.
+У [BD-008](https://github.com/EpileptikKid/Berdates/issues/8) розділено візит на берег, спостереження заходу й знання Лади. У [тестовій сцені](../../README.md#як-зіграти) клавіші `F1`–`F3` задають результат прогулянки до вибору репліки.
+
+У [BD-009](https://github.com/EpileptikKid/Berdates/issues/9) одна дія оновлює реакцію та знання Лади. Після помилки в сценарії можна обрати іншу відповідь на те саме запитання. Далі в [BD-010](https://github.com/EpileptikKid/Berdates/issues/10) пов’язуємо зміст наступного повідомлення з тим, що Ярина розповіла Ладі.
 
 **[Задачі в GitHub](https://github.com/EpileptikKid/Berdates/issues) · [Етапи Т0–Т5](https://github.com/EpileptikKid/Berdates/milestones) · [Цикл 02](https://github.com/EpileptikKid/Berdates/issues?q=is%3Aissue%20label%3Acycle-02%20sort%3Acreated-asc)**
 
