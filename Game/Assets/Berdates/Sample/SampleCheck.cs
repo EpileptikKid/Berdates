@@ -41,8 +41,11 @@ namespace Berdates.Sample
                     throw new InvalidOperationException("Missing reaction for " + id);
                 Submit(screen.Q<Button>("next"));
                 yield return null;
-                if (screen.Q(branch + ".message") == null)
+                var message = screen.Q(branch + ".message")?.Q<Label>(className: "line");
+                if (message == null)
                     throw new InvalidOperationException("Missing message for " + id);
+                if (message.text.Contains("заходу сонця") != (id == "share_sunset"))
+                    throw new InvalidOperationException("Unexpected sunset knowledge for " + id);
                 if (walk != Encounter.Walk.Skipped) capture?.Invoke(branch);
                 Submit(screen.Q<Button>("restart"));
                 yield return null;

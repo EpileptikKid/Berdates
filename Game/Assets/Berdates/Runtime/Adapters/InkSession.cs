@@ -25,7 +25,7 @@ namespace Berdates.Adapters
             story = new Story(json);
             story.variablesState["visited_bank"] = walk.VisitedBank;
             story.variablesState["saw_sunset"] = walk.SawSunset;
-            committed = (ReadLine(0), walk);
+            committed = (ReadLine(0, walk), walk);
         }
 
         public bool TrySelect(int revision, string choiceId)
@@ -56,7 +56,7 @@ namespace Berdates.Adapters
                     story.ChooseChoiceIndex(replyIndex.Value);
                 }
 
-                var next = ReadLine(Current.Revision + 1);
+                var next = ReadLine(Current.Revision + 1, memory);
                 committed = (next, memory);
                 return true;
             }
@@ -76,8 +76,10 @@ namespace Berdates.Adapters
             }
         }
 
-        private DialogueFrame ReadLine(int revision)
+        private DialogueFrame ReadLine(int revision, BankMemory memory)
         {
+            // Ink may look ahead while reading the reaction. Use the same snapshot as the frame.
+            story.variablesState["told_companion"] = memory.SourceFor(companionId) != null;
             string text = story.Continue().Trim();
             var tags = story.currentTags;
             var replies = new List<Reply>();

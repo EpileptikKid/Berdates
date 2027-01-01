@@ -6,8 +6,8 @@ namespace Berdates.Core
     // One walk, one possible observation. A new choice must leave the pre-choice snapshot intact.
     public sealed class BankMemory
     {
-        public static BankMemory Skipped { get; } = new BankMemory(false, null);
-        public static BankMemory Daytime { get; } = new BankMemory(true, null);
+        public static BankMemory Skipped => new BankMemory(false, null);
+        public static BankMemory Daytime => new BankMemory(true, null);
 
         public bool VisitedBank { get; }
         public string ExperienceId { get; }

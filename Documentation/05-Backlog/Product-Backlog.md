@@ -8,7 +8,9 @@
 
 У [BD-008](https://github.com/EpileptikKid/Berdates/issues/8) розділено візит на берег, спостереження заходу й знання Лади. У [тестовій сцені](../../README.md#як-зіграти) клавіші `F1`–`F3` задають результат прогулянки до вибору репліки.
 
-У [BD-009](https://github.com/EpileptikKid/Berdates/issues/9) одна дія оновлює реакцію та знання Лади. Після помилки в сценарії можна обрати іншу відповідь на те саме запитання. Далі в [BD-010](https://github.com/EpileptikKid/Berdates/issues/10) пов’язуємо зміст наступного повідомлення з тим, що Ярина розповіла Ладі.
+У [BD-009](https://github.com/EpileptikKid/Berdates/issues/9) одна дія оновлює реакцію та знання Лади. Після помилки в сценарії можна обрати іншу відповідь на те саме запитання.
+
+У [BD-010](https://github.com/EpileptikKid/Berdates/issues/10) повідомлення після зустрічі враховує, що Ярина розповіла саме цій людині. [Як порівняти повідомлення Лади](../../README.md#як-перевірити-повідомлення-лади). Далі в [BD-011](https://github.com/EpileptikKid/Berdates/issues/11) збережемо й відновимо діалог до та після вибору репліки.
 
 **[Задачі в GitHub](https://github.com/EpileptikKid/Berdates/issues) · [Етапи Т0–Т5](https://github.com/EpileptikKid/Berdates/milestones) · [Цикл 02](https://github.com/EpileptikKid/Berdates/issues?q=is%3Aissue%20label%3Acycle-02%20sort%3Acreated-asc)**
 
