@@ -8,6 +8,7 @@ namespace Berdates.Unity
     [RequireComponent(typeof(MeshRenderer), typeof(MeshFilter))]
     public sealed class Promenade : MonoBehaviour
     {
+        public const string LocationId = "promenade";
         private Mesh mesh;
         public StreetCrowd Crowd { get; private set; }
         public Transform Companion => Crowd.Companion;

@@ -1,4 +1,5 @@
 using System.IO;
+using Berdates.Unity;
 using Ink.UnityIntegration;
 using UnityEditor;
 using UnityEditor.Build;
@@ -21,18 +22,19 @@ namespace Berdates.Editor
             return asset;
         }
 
-        private static InkFile GetStory()
+        private static void CheckStory(string name)
         {
-            var story = Load<InkFile>("FirstEncounter.ink");
+            var story = Load<InkFile>(name);
             if (!story.isCompiled || story.hasErrors || story.hasUnhandledCompileErrors)
-                throw new BuildFailedException("Check Ink compiler output for FirstEncounter.");
-            return story;
+                throw new BuildFailedException("Check Ink compiler output for " + name);
         }
 
         [MenuItem("Berdates/Build Windows Sample")]
         public static void Windows()
         {
-            GetStory();
+            CheckStory("FirstEncounter.ink");
+            CheckStory("Introduction.ink");
+            Load<StreetIntroduction>("Introduction.asset").ValidateFor(StreetCrowd.CompanionId, Promenade.LocationId);
             if (!(GraphicsSettings.defaultRenderPipeline is UniversalRenderPipelineAsset))
                 throw new BuildFailedException("Missing URP settings.");
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64))

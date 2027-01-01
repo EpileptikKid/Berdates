@@ -10,6 +10,7 @@ namespace Berdates.Adapters
         private readonly string storyJson;
         private readonly string companionId;
         private readonly string runId;
+        private readonly bool usesBankFacts;
         private readonly List<DialogueSnapshot.Turn> history = new List<DialogueSnapshot.Turn>();
         private Story story;
         private (DialogueFrame Frame, BankMemory Memory) committed;
@@ -17,12 +18,13 @@ namespace Berdates.Adapters
         public BankMemory Memory => committed.Memory;
         public string LastError { get; private set; }
 
-        private InkSession(string json, string companionId, string runId)
+        private InkSession(string json, string companionId, string runId, bool usesBankFacts = true)
         {
             if (string.IsNullOrWhiteSpace(companionId))
                 throw new ArgumentException("Missing companion.", nameof(companionId));
             this.companionId = companionId;
             this.runId = runId;
+            this.usesBankFacts = usesBankFacts;
             storyJson = json;
             story = new Story(json);
         }
@@ -34,6 +36,14 @@ namespace Berdates.Adapters
             story.variablesState["visited_bank"] = walk.VisitedBank;
             story.variablesState["saw_sunset"] = walk.SawSunset;
             Commit(ReadLine(0, walk), walk, null);
+        }
+
+        public static IStorySession OpenIntroduction(string json, string companionId)
+        {
+            var session = new InkSession(json, companionId, Guid.NewGuid().ToString("N"), usesBankFacts: false);
+            var memory = BankMemory.Skipped;
+            session.Commit(session.ReadLine(0, memory), memory, null);
+            return session;
         }
 
         public DialogueSnapshot Capture() => new DialogueSnapshot
@@ -112,7 +122,7 @@ namespace Berdates.Adapters
                 if (replyIndex.HasValue)
                 {
                     reply = Current.Replies[replyIndex.Value];
-                    if (reply.Id == "share_sunset")
+                    if (usesBankFacts && reply.Id == "share_sunset")
                         memory = memory.ShareSunset(companionId, Current.LineId + "/" + reply.Id);
                     story.ChooseChoiceIndex(replyIndex.Value);
                 }
@@ -140,7 +150,8 @@ namespace Berdates.Adapters
         private DialogueFrame ReadLine(int revision, BankMemory memory)
         {
             // Ink may look ahead while reading the reaction. Use the same snapshot as the frame.
-            story.variablesState["told_companion"] = memory.SourceFor(companionId) != null;
+            if (usesBankFacts)
+                story.variablesState["told_companion"] = memory.SourceFor(companionId) != null;
             story.Continue();
             return CurrentOutput(revision);
         }

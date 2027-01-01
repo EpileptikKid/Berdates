@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 901e9639b1e242f893cf6292a409a764, type: 3}
+  m_Name: Introduction
+  m_EditorClassIdentifier: Berdates.Unity::Berdates.Unity.StreetIntroduction
+  characterId: lada
+  locationId: promenade
+  story: {fileID: 6231892579173505729, guid: 7a2103e11c534b53903de88a479c9f76, type: 3}
+  portrait: {fileID: 2800000, guid: 92988d93d063434b90af685d6a67c238, type: 3}
+  backdrop: {fileID: 2800000, guid: 70812b2c8b034ff0baae9a091dd50c0f, type: 3}

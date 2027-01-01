@@ -240,15 +240,34 @@ namespace Berdates.Tests
                 yield return null;
                 Assert.That(street.InMeeting, Is.True);
                 Assert.That(screen.Query("greeting").ToList().Count, Is.EqualTo(1));
+                Keys(Key.Enter);
+                yield return null;
+                var choice = screen.Q<Button>("ask_map");
+                Assert.That(choice, Is.Not.Null);
                 Keys(Key.Escape);
                 yield return null;
                 Assert.That(street.Paused && street.InMeeting, Is.True);
-                Keys();
+                Keys(Key.Digit1);
                 yield return null;
                 Keys(Key.Escape);
                 yield return null;
                 Assert.That(!street.Paused && street.InMeeting, Is.True);
+                Assert.That(screen.Q<Button>("ask_map"), Is.SameAs(choice));
                 Assert.That(Camera.main.transform.rotation, Is.EqualTo(meetingView));
+                Keys(Key.Digit2, Key.W);
+                yield return null;
+                Assert.That(screen.Q<Label>("intro-line").text, Does.Contain("поворот"));
+                Assert.That(walker.Position, Is.EqualTo(position));
+                for (int i = 0; i < 5; i++)
+                {
+                    Keys();
+                    yield return null;
+                    Keys(Key.Enter);
+                    yield return null;
+                }
+                Assert.That(screen.Q<Button>("leave-meeting"), Is.Not.Null);
+                Keys();
+                yield return null;
                 Keys(Key.Enter, Key.E);
                 yield return null;
                 Assert.That(street.Walking, Is.True);

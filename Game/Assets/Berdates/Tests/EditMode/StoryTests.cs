@@ -1,5 +1,6 @@
 using Berdates.Adapters;
 using Berdates.Core;
+using Berdates.Unity;
 using Ink.UnityIntegration;
 using NUnit.Framework;
 using UnityEditor;
@@ -8,6 +9,49 @@ namespace Berdates.Tests
 {
     public sealed class StoryTests
     {
+        [Test]
+        public void IntroductionBindsLadaToThePromenade()
+        {
+            var intro = AssetDatabase.LoadAssetAtPath<StreetIntroduction>("Assets/Berdates/Sample/Introduction.asset");
+            Assert.That(intro.Portrait.name, Is.EqualTo("Lada"));
+            Assert.That(intro.Backdrop.name, Is.EqualTo("Promenade"));
+            Assert.Throws<System.InvalidOperationException>(() => intro.Begin("other", Promenade.LocationId));
+            Assert.Throws<System.InvalidOperationException>(() => intro.Begin(StreetCrowd.CompanionId, "station"));
+        }
+
+        [TestCase("ask_detour", "intro.windows")]
+        [TestCase("ask_map", "intro.cat")]
+        public void IntroductionEndsWithAnInvitation(string reply, string reaction)
+        {
+            var intro = AssetDatabase.LoadAssetAtPath<StreetIntroduction>("Assets/Berdates/Sample/Introduction.asset");
+            var session = intro.Begin(StreetCrowd.CompanionId, Promenade.LocationId);
+            void Next(string id)
+            {
+                Assert.That(session.TryAdvance(session.Current.Revision), Is.True, session.LastError);
+                Assert.That(session.Current.LineId, Is.EqualTo(id));
+            }
+            Assert.That(session.Current.LineId, Is.EqualTo("intro.bridge"));
+            Next("intro.detour");
+            Assert.That(session.Current.Speaker, Is.EqualTo("Дівчина з альбомом"));
+            Assert.That(session.Current.Replies.Count, Is.EqualTo(2));
+            int choice = session.Current.Revision;
+            Assert.That(session.TryAdvance(choice), Is.False);
+            Assert.That(session.TrySelect(choice, reply), Is.True, session.LastError);
+            Assert.That(session.TrySelect(choice, reply), Is.False);
+            Assert.That(session.Current.LineId, Is.EqualTo(reaction));
+            Next("intro.yaryna");
+            Next("intro.hurry");
+            Assert.That(session.Current.Speaker, Is.EqualTo("Лада"));
+            Assert.That(session.Current.Text, Does.Contain("бігти"));
+            Next("intro.goodbye");
+            Next("intro.invitation");
+            Assert.That(session.Current.Speaker, Is.EqualTo("Лада"));
+            Assert.That(session.Current.Text, Does.Contain("Напишеш мені ввечері?"));
+            Next("intro.window");
+            Assert.That(session.Current.CanAdvance, Is.False);
+            Assert.That(session.Current.Replies, Is.Empty);
+        }
+
         private static InkSession Start(BankMemory walk, string companionId = "lada")
         {
             var file = AssetDatabase.LoadAssetAtPath<InkFile>("Assets/Berdates/Sample/FirstEncounter.ink");

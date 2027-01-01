@@ -1,0 +1,34 @@
+using System;
+using Berdates.Adapters;
+using Berdates.Core;
+using Ink.UnityIntegration;
+using UnityEngine;
+
+namespace Berdates.Unity
+{
+    // The public sample has one introduction. Keep its visual assets and script together.
+    public sealed class StreetIntroduction : ScriptableObject
+    {
+        [SerializeField] private string characterId;
+        [SerializeField] private string locationId;
+        [SerializeField] private InkFile story;
+        [SerializeField] private Texture2D portrait;
+        [SerializeField] private Texture2D backdrop;
+        public Texture2D Portrait => portrait;
+        public Texture2D Backdrop => backdrop;
+
+        public void ValidateFor(string character, string location)
+        {
+            if (characterId != character || locationId != location)
+                throw new InvalidOperationException("Introduction does not match the person and street.");
+            if (portrait == null || backdrop == null || story == null || string.IsNullOrEmpty(story.storyJson))
+                throw new InvalidOperationException("Introduction needs a portrait, backdrop and compiled story.");
+        }
+
+        public IStorySession Begin(string character, string location)
+        {
+            ValidateFor(character, location);
+            return InkSession.OpenIntroduction(story.storyJson, characterId);
+        }
+    }
+}
