@@ -4,6 +4,10 @@
     padding: 26px 38px 35px;
     color: rgb(255, 246, 230);
 }
+/* Unity 6000.7.1f1 can stretch individual glyphs with Advanced text generation. */
+.screen .unity-label {
+    -unity-text-generator: standard;
+}
 .header {
     width: 100%;
     flex-direction: row;
