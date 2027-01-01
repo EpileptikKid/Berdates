@@ -109,13 +109,19 @@ namespace Berdates.Unity
         {
             if (frame != session.Current || lastAction == Time.frameCount) return;
             lastAction = Time.frameCount;
-            if (choiceId != null)
-                session.TrySelect(frame.Revision, choiceId);
-            else if (frame.CanAdvance)
-                session.TryAdvance(frame.Revision);
-            else if (frame.Replies.Count == 0)
+            if (choiceId == null && !frame.CanAdvance && frame.Replies.Count == 0)
+            {
                 Restart();
-            Render();
+                return;
+            }
+
+            bool accepted = choiceId != null
+                ? session.TrySelect(frame.Revision, choiceId)
+                : session.TryAdvance(frame.Revision);
+            if (accepted)
+                Render();
+            else if (session.LastError != null)
+                Debug.LogWarning("Dialogue step cancelled. " + session.LastError, this);
         }
 
         private void Update()

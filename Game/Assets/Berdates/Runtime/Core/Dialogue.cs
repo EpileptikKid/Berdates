@@ -6,6 +6,8 @@ namespace Berdates.Core
     public interface IStorySession
     {
         DialogueFrame Current { get; }
+        // Only a failed story step has a diagnostic. Stale input is ignored silently.
+        string LastError { get; }
         bool TrySelect(int revision, string choiceId);
         bool TryAdvance(int revision);
     }

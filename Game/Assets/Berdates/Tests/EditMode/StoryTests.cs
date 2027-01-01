@@ -15,6 +15,94 @@ namespace Berdates.Tests
             return new InkSession(file.storyJson, walk, "lada");
         }
 
+        // The broken branch changes an Ink variable before the adapter validates the reaction.
+        private const string FaultyStory = @"VAR visited_bank = false
+VAR saw_sunset = false
+VAR attempted = false
+Питання # id:bank.question # speaker:Лада
+* [Розповісти # id:share_sunset] -> broken
+* [Запитати # id:ask_sketch] -> sketch
+
+=== broken ===
+~ attempted = true
+Без ідентифікатора # speaker:Лада
+-> END
+
+=== sketch ===
+{attempted:Зміни залишились|Чистий стан} # id:sketch.reaction # speaker:Лада
+Повідомлення # id:sketch.message # speaker:Лада # message
+-> END";
+
+        [Test]
+        public void FailedReactionRollsBackInkAndKnowledgeBeforeRetry()
+        {
+            var walk = BankMemory.ObservedSunset("bank.sunset.day1");
+            var session = new InkSession(new Ink.Compiler(FaultyStory).Compile().ToJson(), walk, "lada");
+            var question = session.Current;
+            Assert.That(session.TrySelect(question.Revision, "share_sunset"), Is.False);
+            Assert.That(session.LastError, Does.Contain("Missing Ink tag id:"));
+            Assert.That(session.Current, Is.SameAs(question));
+            Assert.That(session.Memory, Is.SameAs(walk));
+            Assert.That(session.Memory.SourceFor("lada"), Is.Null);
+
+            Assert.That(session.TrySelect(question.Revision, "ask_sketch"));
+            Assert.That(session.LastError, Is.Null);
+            Assert.That(session.Current.Text, Is.EqualTo("Чистий стан"));
+            Assert.That(session.Current.Revision, Is.EqualTo(question.Revision + 1));
+            Assert.That(session.TryAdvance(session.Current.Revision));
+            Assert.That(session.Current.LineId, Is.EqualTo("sketch.message"));
+            Assert.That(session.Memory.SourceFor("lada"), Is.Null);
+        }
+
+        [Test]
+        public void InvalidDisclosureInTheScriptCannotInventAnObservation()
+        {
+            var walk = BankMemory.Daytime;
+            var session = new InkSession(new Ink.Compiler(FaultyStory).Compile().ToJson(), walk, "lada");
+            var question = session.Current;
+            Assert.That(session.TrySelect(question.Revision, "share_sunset"), Is.False);
+            Assert.That(session.LastError, Does.Contain("unobserved sunset"));
+            Assert.That(session.Memory, Is.SameAs(walk));
+            Assert.That(session.Current, Is.SameAs(question));
+            Assert.That(session.TrySelect(question.Revision, "ask_sketch"));
+            Assert.That(session.Current.Text, Is.EqualTo("Чистий стан"));
+        }
+
+        [Test]
+        public void BrokenMessageLeavesTheSameReactionAvailable()
+        {
+            var source = FaultyStory.Replace(" # id:sketch.message", "");
+            var session = new InkSession(new Ink.Compiler(source).Compile().ToJson(), BankMemory.Skipped, "lada");
+            Assert.That(session.TrySelect(0, "ask_sketch"));
+            var reaction = session.Current;
+            Assert.That(session.TryAdvance(reaction.Revision), Is.False);
+            Assert.That(session.TryAdvance(reaction.Revision), Is.False);
+            Assert.That(session.Current, Is.SameAs(reaction));
+            Assert.That(session.Current.CanAdvance);
+        }
+
+        [Test]
+        public void InvalidOrRepeatedCommandsNeverCommitASecondStep()
+        {
+            var walk = BankMemory.ObservedSunset("bank.sunset.day1");
+            var session = Start(walk);
+            var question = session.Current;
+            Assert.That(session.TrySelect(question.Revision - 1, "share_sunset"), Is.False);
+            Assert.That(session.TrySelect(question.Revision, "mention_visit"), Is.False);
+            Assert.That(session.LastError, Is.Null);
+            Assert.That(session.Current, Is.SameAs(question));
+            Assert.That(session.Memory, Is.SameAs(walk));
+            Assert.That(session.TrySelect(question.Revision, "share_sunset"));
+            var reaction = session.Current;
+            var shared = session.Memory;
+            Assert.That(reaction.LineId, Is.EqualTo("sunset.reaction"));
+            Assert.That(shared.SourceFor("lada"), Is.Not.Null);
+            Assert.That(session.TrySelect(question.Revision, "share_sunset"), Is.False);
+            Assert.That(session.TrySelect(question.Revision, "ask_sketch"), Is.False);
+            Assert.That(session.Current, Is.SameAs(reaction));
+            Assert.That(session.Memory, Is.SameAs(shared));
+        }
+
         [Test]
         public void AvailableRepliesFollowTheWalkEvenIfTheSunsetWasAlreadyShared()
         {
