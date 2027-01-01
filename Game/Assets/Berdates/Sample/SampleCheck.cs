@@ -10,19 +10,31 @@ namespace Berdates.Sample
     // Runs only when explicitly requested for the public sample. Never touches a save slot.
     public static class SampleCheck
     {
-        public static IEnumerator BothRoutes(Encounter encounter, Action<string> capture)
+        public static IEnumerator WalkRoutes(Encounter encounter, Action<string> capture)
         {
             var screen = encounter.GetComponent<UIDocument>().rootVisualElement;
-            foreach (string id in new[] { "share_sunset", "ask_sketch" })
+            var routes = new[]
             {
-                string branch = id == "share_sunset" ? "sunset" : "sketch";
+                (Encounter.Walk.Sunset, "share_sunset", "sunset"),
+                (Encounter.Walk.Sunset, "ask_sketch", "sketch"),
+                (Encounter.Walk.Skipped, "ask_sketch", "sketch"),
+                (Encounter.Walk.Daytime, "mention_visit", "visit")
+            };
+            foreach (var (walk, id, branch) in routes)
+            {
+                encounter.PreviewWalk(walk);
+                yield return null;
                 var original = screen.Q<Button>(id);
                 encounter.Render();
                 yield return null;
                 if (original == null || screen.Q<Button>(id) != original ||
-                    screen.Q("bank.question") == null || screen.Query<Button>().ToList().Count != 2)
-                    throw new InvalidOperationException("Choice lost on repaint");
+                    screen.Q("bank.question") == null || screen.Q<Button>("ask_sketch") == null ||
+                    (screen.Q<Button>("share_sunset") != null) != (walk == Encounter.Walk.Sunset) ||
+                    (screen.Q<Button>("mention_visit") != null) != (walk == Encounter.Walk.Daytime) ||
+                    screen.Query<Button>().ToList().Count != (walk == Encounter.Walk.Skipped ? 1 : 2))
+                    throw new InvalidOperationException("Incorrect choices for " + walk);
                 if (branch == "sunset") capture?.Invoke("Encounter");
+                if (walk != Encounter.Walk.Sunset) capture?.Invoke(walk.ToString());
                 Submit(original);
                 yield return null;
                 if (screen.Q(branch + ".reaction") == null)
@@ -31,12 +43,13 @@ namespace Berdates.Sample
                 yield return null;
                 if (screen.Q(branch + ".message") == null)
                     throw new InvalidOperationException("Missing message for " + id);
-                capture?.Invoke(branch);
+                if (walk != Encounter.Walk.Skipped) capture?.Invoke(branch);
                 Submit(screen.Q<Button>("restart"));
                 yield return null;
+                if (screen.Q("bank.question") == null || screen.Q<Button>(id) == null)
+                    throw new InvalidOperationException("Restart failed for " + walk);
             }
-            if (screen.Q("bank.question") == null)
-                throw new InvalidOperationException("Restart failed");
+            encounter.PreviewWalk(Encounter.Walk.Sunset);
         }
 
         private static void Submit(Button button)
@@ -87,7 +100,7 @@ namespace Berdates.Sample
                     SaveFrame(frame, folder, name);
                 };
             }
-            var suite = BothRoutes(encounter, capture);
+            var suite = WalkRoutes(encounter, capture);
             while (!failed)
             {
                 yield return new WaitForEndOfFrame();
@@ -101,7 +114,7 @@ namespace Berdates.Sample
                     failed = true;
                 }
             }
-            Debug.Log(failed ? "SAMPLE FAILED" : "SAMPLE PASS: sunset, sketch, replay");
+            Debug.Log(failed ? "SAMPLE FAILED" : "SAMPLE PASS: sunset, sketch, skipped, daytime, replay");
             Application.Quit(failed ? 1 : 0);
         }
 

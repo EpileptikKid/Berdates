@@ -11,8 +11,12 @@ namespace Berdates.Unity
     [RequireComponent(typeof(UIDocument))]
     public sealed class Encounter : MonoBehaviour
     {
+        // Temporary inputs for the Sample until the walk provides real observations.
+        public enum Walk { Skipped, Daytime, Sunset }
+
         [SerializeField] private InkFile story;
         [SerializeField] private StyleSheet style;
+        private Walk walk = Walk.Sunset;
         private IStorySession session;
         private VisualElement root;
         private DialogueFrame shown;
@@ -28,8 +32,22 @@ namespace Berdates.Unity
 
         private void Restart()
         {
-            session = new InkSession(story.storyJson);
+            var memory = walk switch
+            {
+                Walk.Skipped => BankMemory.Skipped,
+                Walk.Daytime => BankMemory.Daytime,
+                Walk.Sunset => BankMemory.ObservedSunset("bank.sunset.day1"),
+                _ => throw new ArgumentOutOfRangeException()
+            };
+            session = new InkSession(story.storyJson, memory, "lada");
             Render();
+        }
+
+        public void PreviewWalk(Walk preset)
+        {
+            if (shown.Replies.Count == 0 || walk == preset) return;
+            walk = preset;
+            Restart();
         }
 
         public void Render()
@@ -106,11 +124,13 @@ namespace Berdates.Unity
             if (keyboard == null) return;
             if (keyboard.escapeKey.wasPressedThisFrame) Application.Quit();
 
-            var replies = shown.Replies;
-            if (replies.Count > 0 && keyboard.digit1Key.wasPressedThisFrame)
-                Select(shown, replies[0].Id);
-            else if (replies.Count > 1 && keyboard.digit2Key.wasPressedThisFrame)
-                Select(shown, replies[1].Id);
+            if (keyboard.f1Key.wasPressedThisFrame) PreviewWalk(Walk.Skipped);
+            else if (keyboard.f2Key.wasPressedThisFrame) PreviewWalk(Walk.Daytime);
+            else if (keyboard.f3Key.wasPressedThisFrame) PreviewWalk(Walk.Sunset);
+            else if (shown.Replies.Count > 0 && keyboard.digit1Key.wasPressedThisFrame)
+                Select(shown, shown.Replies[0].Id);
+            else if (shown.Replies.Count > 1 && keyboard.digit2Key.wasPressedThisFrame)
+                Select(shown, shown.Replies[1].Id);
         }
     }
 }

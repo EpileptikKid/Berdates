@@ -41,5 +41,32 @@ internal static class Program
         try { Frame(); }
         catch (ArgumentException) { acceptsDuplicate = false; }
         Check(!acceptsDuplicate, "Duplicate reply ID rejected");
+
+        var skipped = BankMemory.Skipped;
+        var daytime = BankMemory.Daytime;
+        var privateView = BankMemory.ObservedSunset("bank.sunset.day1");
+        var shared = privateView.ShareSunset("lada", "first.story");
+        Check(!skipped.VisitedBank && !skipped.SawSunset && skipped.SourceFor("lada") == null,
+            "A: skipped the bank");
+        Check(daytime.VisitedBank && !daytime.SawSunset && daytime.SourceFor("lada") == null,
+            "B: visited without observing");
+        Check(privateView.VisitedBank && privateView.SawSunset && privateView.SourceFor("lada") == null,
+            "C: observation stays private in the original snapshot");
+        Check(shared.VisitedBank && shared.SawSunset && shared.ExperienceId == privateView.ExperienceId
+            && shared.SourceFor("lada") == "first.story" && shared.SourceFor("other") == null,
+            "D: sharing informs only the recipient");
+        Check(shared.ShareSunset("lada", "later.photo") == shared
+            && shared.SourceFor("lada") == "first.story", "Repeated disclosure keeps its first source");
+        var both = shared.ShareSunset("other", "second.story");
+        Check(both.SourceFor("lada") == "first.story" && both.SourceFor("other") == "second.story"
+            && BankMemory.ObservedSunset("bank.sunset.day2").SourceFor("lada") == null,
+            "Knowledge is scoped to its recipient and experience");
+        foreach (var walk in new[] { skipped, daytime })
+        {
+            var rejected = false;
+            try { walk.ShareSunset("lada", "invalid"); }
+            catch (InvalidOperationException) { rejected = true; }
+            Check(rejected, "Cannot share a sunset without observing it, visited=" + walk.VisitedBank);
+        }
     }
 }

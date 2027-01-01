@@ -1,6 +1,6 @@
 {
   "name": "Berdates.Tests.PlayMode",
-  "references": ["Berdates.Unity", "Berdates.Sample", "UnityEngine.TestRunner"],
+  "references": ["Berdates.Unity", "Berdates.Sample", "Unity.InputSystem", "Unity.InputSystem.TestFramework", "UnityEngine.TestRunner"],
   "overrideReferences": true,
   "precompiledReferences": ["nunit.framework.dll"],
   "autoReferenced": false,
