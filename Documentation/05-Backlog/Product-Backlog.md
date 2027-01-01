@@ -30,7 +30,9 @@
 
 У [BD-019](https://github.com/EpileptikKid/Berdates/issues/19) обидві гілки можна пройти клавіатурою. Після завершення розмови гравець повертається на те саме місце й отримує контакт Лади до кінця поточного запуску сцени.
 
-У [BD-020](https://github.com/EpileptikKid/Berdates/issues/20) перевірено повторне звернення до Лади після знайомства. [Огляд циклу 03 та QA-03](../09-Development/Sprint-03.md) описує проходження й ознаки для спостерігача. Наступна задача — [BD-021](#BD-021), прототип телефона в руці.
+У [BD-020](https://github.com/EpileptikKid/Berdates/issues/20) перевірено повторне звернення до Лади після знайомства. [Огляд циклу 03 та QA-03](../09-Development/Sprint-03.md) описує проходження й ознаки для спостерігача.
+
+Цикл 04 розпочато з [BD-021](#BD-021). У [прототипі телефона](../09-Development/BD-021-Phone.md) перевірено читання довгого запису, збільшення шрифту й повернення фокуса. Наступна задача — [BD-022](#BD-022), контакт, чат і порада Лади.
 
 **[Задачі в GitHub](https://github.com/EpileptikKid/Berdates/issues) · [Етапи Т0–Т5](https://github.com/EpileptikKid/Berdates/milestones) · [Цикл 04](https://github.com/EpileptikKid/Berdates/issues?q=is%3Aissue%20label%3Acycle-04%20sort%3Acreated-asc)**
 

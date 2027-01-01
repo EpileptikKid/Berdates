@@ -1,3 +1,5 @@
+@import url("Phone.uss");
+
 .screen {
     flex-grow: 1;
     justify-content: space-between;

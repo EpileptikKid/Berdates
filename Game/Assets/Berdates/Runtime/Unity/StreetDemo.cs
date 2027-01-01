@@ -23,14 +23,16 @@ namespace Berdates.Unity
         private VisualElement hud;
         private Label bob;
         private StreetOverlay overlay;
+        private PhoneView phone;
         private Quaternion companionHeading;
         private float previousTimeScale;
         private int lastTransition = -1;
         private bool ignoreDelta;
-        private enum View { Street, Meeting, Preview }
+        private enum View { Street, Meeting, Preview, Phone }
         private View view;
         public bool Walking => view == View.Street && !Paused;
         public bool InMeeting => view == View.Meeting;
+        public bool PhoneOpen => view == View.Phone;
         public bool Paused { get; private set; }
         public bool CanAddress => TryTarget(out _);
         public bool ReadDevices { get; set; } = true;
@@ -48,13 +50,15 @@ namespace Berdates.Unity
             Walker = new FirstPersonWalk(player.transform, riverView.transform);
             var panel = GetComponent<UIDocument>().rootVisualElement;
             CreateHud(panel);
+            phone = new PhoneView(panel, riverView, street.GetComponent<MeshRenderer>().sharedMaterial,
+                introduction.Backdrop, () => SetPhone(false));
             overlay = new StreetOverlay(panel, hud, introduction, StepMeeting, () => SetPaused(false));
             SetWalking(true);
         }
 
         public void SetWalking(bool walking)
         {
-            if (Paused || InMeeting) return;
+            if (Paused || InMeeting || PhoneOpen) return;
             view = walking ? View.Street : View.Preview;
             dialogue.SetVisible(!walking);
             hud.style.display = walking ? DisplayStyle.Flex : DisplayStyle.None;
@@ -63,6 +67,18 @@ namespace Berdates.Unity
             if (walking) Walker.ApplyView();
             else riverView.transform.SetPositionAndRotation(original.position, original.rotation);
             Capture(walking);
+        }
+
+        private void OnDestroy() => phone?.Dispose();
+
+        public void SetPhone(bool active)
+        {
+            if (Paused || lastTransition == Time.frameCount || (active ? !Walking : !PhoneOpen)) return;
+            lastTransition = Time.frameCount;
+            view = active ? View.Phone : View.Street;
+            hud.style.display = active ? DisplayStyle.None : DisplayStyle.Flex;
+            phone.Show(active);
+            Capture(!active);
         }
 
         private void Capture(bool value)
@@ -113,6 +129,7 @@ namespace Berdates.Unity
             bool available = TryTarget(out float x);
             overlay.Hint(available, x);
             overlay.UpdateNotice(Walking, Time.deltaTime);
+            phone.Tick(Time.deltaTime);
         }
 
         public bool StartConversation()
@@ -170,6 +187,7 @@ namespace Berdates.Unity
             Time.timeScale = paused ? 0 : previousTimeScale;
             Paused = paused;
             if (view == View.Preview) dialogue.SetSuspended(paused);
+            if (PhoneOpen) phone.Suspend(paused);
             hud.style.display = Walking ? DisplayStyle.Flex : DisplayStyle.None;
             overlay.ShowPause(paused, InMeeting);
             Capture(Walking);
@@ -185,6 +203,16 @@ namespace Berdates.Unity
                 return;
             }
             if (Paused) return;
+            if ((Walking || PhoneOpen) && keys != null && keys.pKey.wasPressedThisFrame)
+            {
+                SetPhone(!PhoneOpen);
+                return;
+            }
+            if (PhoneOpen)
+            {
+                phone.Read(keys);
+                return;
+            }
             if (InMeeting)
             {
                 if (keys == null) return;
@@ -246,6 +274,7 @@ namespace Berdates.Unity
             Hint("WASD", "Рух");
             Hint("Миша", "Огляд");
             Hint("Shift", "Біг");
+            Hint("P", "Телефон");
             bob = Hint("B", BobText());
             Hint("F4", "Діалог Т1");
             Hint("H", "Підказки");

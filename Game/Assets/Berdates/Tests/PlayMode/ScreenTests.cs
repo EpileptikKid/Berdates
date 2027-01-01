@@ -185,6 +185,117 @@ namespace Berdates.Tests
     public sealed class WalkInputTests : InputTestFixture
     {
         [UnityTest]
+        public IEnumerator PhoneReturnsFocusAndPreservesReadingPosition()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            var root = street.GetComponent<UIDocument>().rootVisualElement;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            void Keys(params Key[] keys) => InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys));
+            var layer = root.Q("phone-layer");
+            var thread = layer.Q<ScrollView>("phone-thread");
+            var message = layer.Q<Label>(className: "journal-message");
+            var first = layer.Q<Button>("phone-window");
+            var second = layer.Q<Button>("phone-sky");
+            try
+            {
+                var walker = street.Walker;
+                var where = walker.Position;
+                var facing = Camera.main.transform.rotation;
+                var lada = street.Crowd.Companion.position;
+                Keys(Key.P, Key.W);
+                yield return null;
+                yield return new UnityEngine.WaitForSeconds(.3f);
+                Assert.That(street.PhoneOpen && !street.Walking, Is.True, "Holding P must not close the phone");
+                Assert.That(root.focusController.focusedElement, Is.SameAs(layer.Q<Button>("phone-font")));
+                Assert.That(Camera.main.transform.Find("Phone in hand").gameObject.activeInHierarchy, Is.True);
+                var normal = message.resolvedStyle.fontSize;
+                Keys(Key.T, Key.W, Key.F4, Key.E, Key.B);
+                InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(220, 140) });
+                yield return null;
+                Keys();
+                yield return null;
+                yield return null;
+                Assert.That(message.resolvedStyle.fontSize, Is.GreaterThan(normal));
+                Assert.That(street.PhoneOpen && walker.BobEnabled, Is.True);
+                Assert.That(street.Crowd.Companion.position, Is.EqualTo(lada));
+                Assert.That(walker.Position, Is.EqualTo(where));
+                Assert.That(Camera.main.transform.rotation, Is.EqualTo(facing));
+                Keys(Key.End);
+                yield return null;
+                Keys();
+                yield return null;
+                var offset = thread.scrollOffset.y;
+                Assert.That(offset, Is.Positive);
+                Assert.That(offset, Is.EqualTo(thread.verticalScroller.highValue).Within(2));
+                Assert.That(message.layout.width, Is.LessThanOrEqualTo(thread.contentViewport.layout.width));
+                Assert.That(first.layout.height, Is.Positive);
+                Assert.That(second.layout.height, Is.Positive);
+                second.Focus();
+                yield return null;
+                Keys(Key.Escape);
+                yield return null;
+                Keys(Key.P, Key.Digit1, Key.Home, Key.T);
+                yield return null;
+                Assert.That(street.Paused && street.PhoneOpen, Is.True);
+                Keys(Key.Escape);
+                yield return null;
+                Keys();
+                yield return null;
+                yield return null;
+                Assert.That(root.focusController.focusedElement, Is.SameAs(second));
+                Assert.That(thread.scrollOffset.y, Is.EqualTo(offset).Within(2));
+                Assert.That(layer.Q("phone-replies").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Keys(Key.Digit1);
+                yield return null;
+                Keys();
+                yield return null;
+                Assert.That(layer.Q<Label>(className: "journal-saved").text, Is.EqualTo("Тепле світло вікон"));
+                Assert.That(street.Contacts, Is.Empty);
+                Keys(Key.P, Key.W);
+                yield return null;
+                Assert.That(street.Walking, Is.True);
+                Assert.That(Camera.main.transform.Find("Phone in hand").gameObject.activeInHierarchy, Is.False);
+                Assert.That(walker.Position, Is.EqualTo(where));
+                Assert.That(Camera.main.transform.rotation, Is.EqualTo(facing));
+                Keys();
+                yield return null;
+                Keys(Key.W);
+                yield return null;
+                Assert.That(walker.Position.z, Is.GreaterThan(where.z));
+                Keys(Key.P);
+                yield return null;
+                Keys();
+                yield return null;
+                yield return null;
+                Assert.That(layer.Q("phone-answer").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(root.focusController.focusedElement, Is.SameAs(layer.Q<Button>("phone-edit")));
+                Assert.That(message.resolvedStyle.fontSize, Is.GreaterThan(normal));
+                Keys(Key.Digit1);
+                yield return null;
+                Keys();
+                yield return null;
+                yield return null;
+                Assert.That(layer.Q("phone-replies").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(root.focusController.focusedElement, Is.SameAs(first));
+                Keys(Key.Home);
+                yield return null;
+                Keys(Key.Digit2);
+                yield return null;
+                Assert.That(layer.Q<Label>(className: "journal-saved").text, Is.EqualTo("Небо над мостом"));
+                Assert.That(thread.scrollOffset.y, Is.EqualTo(0f).Within(1));
+            }
+            finally
+            {
+                street.SetPaused(false);
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.RemoveDevice(keyboard);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PausedStreetAndGreetingConsumeOneKeyPressAtATime()
         {
             yield return SceneManager.LoadSceneAsync("FirstEncounter");
@@ -235,8 +346,9 @@ namespace Berdates.Tests
                 Assert.That(Vector3.Dot(lada.forward, toPlayer.normalized), Is.GreaterThan(.99f));
                 var meetingView = Camera.main.transform.rotation;
                 yield return null;
-                Keys(Key.F4);
+                Keys(Key.F4, Key.P);
                 yield return null;
+                Assert.That(street.PhoneOpen, Is.False);
                 Keys(Key.E);
                 yield return null;
                 Assert.That(street.InMeeting, Is.True);

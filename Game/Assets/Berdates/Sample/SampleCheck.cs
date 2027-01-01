@@ -284,6 +284,47 @@ namespace Berdates.Sample
             Debug.Log($"QA-03 PASS: repeat at {near:F2}m, next lap at {returned:F2}m, one contact, no restart");
         }
 
+        public static IEnumerator CheckPhone(StreetDemo street, Action<string> capture)
+        {
+            var root = street.GetComponent<UIDocument>().rootVisualElement;
+            var layer = root.Q("phone-layer");
+            var thread = layer.Q<ScrollView>("phone-thread");
+            var message = layer.Q<Label>(className: "journal-message");
+            var font = layer.Q<Button>("phone-font");
+            var player = street.Walker.Position;
+            var facing = Camera.main.transform.rotation;
+            int contacts = street.Contacts.Count;
+            street.SetPhone(true);
+            float until = Time.unscaledTime + .4f;
+            while (Time.unscaledTime < until) yield return null;
+            if (!street.PhoneOpen || street.Walking || street.CanAddress || layer.resolvedStyle.display != DisplayStyle.Flex)
+                throw new InvalidOperationException("Phone did not receive control");
+            capture?.Invoke("Phone");
+            var normalSize = message.resolvedStyle.fontSize;
+            Submit(font);
+            yield return null;
+            yield return null;
+            if (message.resolvedStyle.fontSize <= normalSize || thread.verticalScroller.highValue <= 0)
+                throw new InvalidOperationException("Expected a larger scrollable message");
+            capture?.Invoke("PhoneLarge");
+            thread.verticalScroller.value = thread.verticalScroller.highValue;
+            yield return null;
+            yield return null;
+            capture?.Invoke("PhoneEnd");
+            Submit(layer.Q<Button>("phone-sky"));
+            yield return null;
+            yield return null;
+            if (layer.Q<Label>(className: "journal-saved").text != "Небо над мостом")
+                throw new InvalidOperationException("Phone response was not selected");
+            capture?.Invoke("PhoneAnswer");
+            Submit(layer.Q<Button>("phone-close"));
+            yield return null;
+            if (!street.Walking || street.PhoneOpen || street.Walker.Position != player ||
+                Camera.main.transform.rotation != facing || street.Contacts.Count != contacts)
+                throw new InvalidOperationException("Phone did not return control to the same walk");
+            Debug.Log($"PHONE PASS: {normalSize} to {message.resolvedStyle.fontSize}, scroll, reply, return");
+        }
+
         public static IEnumerator WalkRoutes(Encounter encounter, Action<string> capture)
         {
             var screen = encounter.GetComponent<UIDocument>().rootVisualElement;
@@ -438,10 +479,12 @@ namespace Berdates.Sample
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-sampleFrames") >= 0)
             {
                 var folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../Artifacts"));
+                bool fullHD = Array.IndexOf(Environment.GetCommandLineArgs(), "-sampleFullHD") >= 0;
+                if (fullHD) folder = Path.Combine(folder, "FullHD");
                 Directory.CreateDirectory(folder);
                 var document = encounter.GetComponent<UIDocument>();
-                var view = new RenderTexture(1280, 720, 24);
-                var frame = new RenderTexture(1280, 720, 24);
+                var view = new RenderTexture(fullHD ? 1920 : 1280, fullHD ? 1080 : 720, 24);
+                var frame = new RenderTexture(view.width, view.height, 24);
                 view.Create();
                 frame.Create();
                 var camera = Camera.main;
@@ -481,6 +524,8 @@ namespace Berdates.Sample
                     while (greeting.MoveNext()) yield return null;
                     var repeat = CheckRepeatGreeting(street, capture);
                     while (repeat.MoveNext()) yield return null;
+                    var phone = CheckPhone(street, capture);
+                    while (phone.MoveNext()) yield return null;
                 }
                 street.SetWalking(false);
                 yield return null;
