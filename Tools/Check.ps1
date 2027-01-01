@@ -101,16 +101,18 @@ function Invoke-BerdatesStep([string]$task) {
         if ($task -eq "Frames") { $arguments += "-sampleFrames" }
         Invoke-BerdatesProcess $player $arguments $log
         if (!(Select-String -LiteralPath $log -SimpleMatch "STREET PASS") -or
+            !(Select-String -LiteralPath $log -SimpleMatch "CROWD PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "SAMPLE PASS")) {
-            throw "Missing street or dialogue result. Check the current build and $log"
+            throw "Missing street, crowd or dialogue result. Check the current build and $log"
         }
         if ($task -eq "Frames") {
-            $frames = foreach ($name in @("Street", "NearLada", "River", "Return")) {
+            $required = @("Street", "NearLada", "River", "Return", "Oncoming", "Missed", "SecondPass")
+            $frames = foreach ($name in $required) {
                 $image = Get-Item -LiteralPath (Join-Path $logs "$name.png")
                 if ($image.LastWriteTimeUtc -lt $started) { throw "Stale frame $name" }
                 (Get-FileHash -LiteralPath $image.FullName).Hash
             }
-            if (@($frames | Sort-Object -Unique).Count -ne 4) { throw "Repeated street frame" }
+            if (@($frames | Sort-Object -Unique).Count -ne $required.Count) { throw "Repeated street frame" }
         }
         Write-Host "PASS player smoke"
         return
@@ -144,6 +146,7 @@ function Invoke-BerdatesStep([string]$task) {
     }
     if ($task -eq "PlayMode") {
         foreach ($case in @("StreetStopsAtLadaRailPlantersAndFacade","StreetFurnitureBlocksMovement",
+            "MissedCompanionReturnsWithinReach","CrowdReusesWalkersAndKeepsClearOfWaitingPlayer",
             "SpeedIsIndependentOfDiagonalInputPitchAndBobbing","StreetMouseKeyboardAndDialogueKeepSeparateControls")) {
             $tests = $run.SelectNodes(".//test-case[@name='$case']")
             if ($tests.Count -ne 1 -or $tests[0].result -ne "Passed") {

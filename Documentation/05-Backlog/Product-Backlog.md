@@ -20,7 +20,9 @@
 
 У [BD-014](https://github.com/EpileptikKid/Berdates/issues/14) завершено [огляд Т1](../09-Development/Sprint-02.md). Для двох відповідей із того самого збереження результати Windows-збірки збігаються із симуляцією. На Т2 залишаємо Ink.
 
-У [BD-015](https://github.com/EpileptikKid/Berdates/issues/15) відкрито [тестову набережну](../../README.md#прогулянка) для ходьби та бігу від першої особи. Лада стоїть на маршруті. `F4` перемикає демонстраційні режими. Наступна задача — [BD-016](#BD-016), рух перехожих.
+У [BD-015](https://github.com/EpileptikKid/Berdates/issues/15) відкрито [тестову набережну](../../README.md#прогулянка) для ходьби та бігу від першої особи. `F4` перемикає демонстраційні режими.
+
+У [BD-016](https://github.com/EpileptikKid/Berdates/issues/16) Лада йде проти потоку перехожих. Її можна [помітити зі старту та зустріти повторно](../../README.md#як-перевірити-зустріч-у-натовпі). Наступна задача — [BD-017](#BD-017), звернення з близької відстані й пауза.
 
 **[Задачі в GitHub](https://github.com/EpileptikKid/Berdates/issues) · [Етапи Т0–Т5](https://github.com/EpileptikKid/Berdates/milestones) · [Цикл 03](https://github.com/EpileptikKid/Berdates/issues?q=is%3Aissue%20label%3Acycle-03%20sort%3Acreated-asc)**
 
