@@ -8,11 +8,19 @@ namespace Berdates.Adapters
     public sealed class InkSession : IStorySession
     {
         private readonly Story story;
+        private readonly string companionId;
         public DialogueFrame Current { get; private set; }
+        public BankMemory Memory { get; private set; }
 
-        public InkSession(string json)
+        public InkSession(string json, BankMemory walk, string companionId)
         {
+            if (string.IsNullOrWhiteSpace(companionId))
+                throw new ArgumentException("Missing companion.", nameof(companionId));
+            this.companionId = companionId;
+            Memory = walk ?? throw new ArgumentNullException(nameof(walk));
             story = new Story(json);
+            story.variablesState["visited_bank"] = walk.VisitedBank;
+            story.variablesState["saw_sunset"] = walk.SawSunset;
             Current = ReadLine(0);
         }
 
@@ -22,8 +30,12 @@ namespace Berdates.Adapters
             if (index < 0)
                 return false;
 
+            var memory = choiceId == "share_sunset"
+                ? Memory.ShareSunset(companionId, Current.LineId + "/" + choiceId)
+                : Memory;
             story.ChooseChoiceIndex(index);
             Current = ReadLine(revision + 1);
+            Memory = memory;
             return true;
         }
 
