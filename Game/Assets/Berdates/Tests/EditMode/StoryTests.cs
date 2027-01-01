@@ -8,16 +8,17 @@ namespace Berdates.Tests
 {
     public sealed class StoryTests
     {
-        private static InkSession Start(BankMemory walk)
+        private static InkSession Start(BankMemory walk, string companionId = "lada")
         {
             var file = AssetDatabase.LoadAssetAtPath<InkFile>("Assets/Berdates/Sample/FirstEncounter.ink");
             Assert.That(file.isCompiled && !file.hasErrors && !file.hasUnhandledCompileErrors);
-            return new InkSession(file.storyJson, walk, "lada");
+            return new InkSession(file.storyJson, walk, companionId);
         }
 
         // The broken branch changes an Ink variable before the adapter validates the reaction.
         private const string FaultyStory = @"VAR visited_bank = false
 VAR saw_sunset = false
+VAR told_companion = false
 VAR attempted = false
 Питання # id:bank.question # speaker:Лада
 * [Розповісти # id:share_sunset] -> broken
@@ -114,7 +115,7 @@ VAR attempted = false
                 var frame = session.Current;
                 Assert.That(frame.FindReply(0, "ask_sketch"), Is.GreaterThanOrEqualTo(0));
                 Assert.That(frame.FindReply(0, "share_sunset") >= 0, Is.EqualTo(walk.SawSunset));
-                Assert.That(frame.FindReply(0, "mention_visit") >= 0, Is.EqualTo(walk == BankMemory.Daytime));
+                Assert.That(frame.FindReply(0, "mention_visit") >= 0, Is.EqualTo(walk.VisitedBank && !walk.SawSunset));
                 Assert.That(frame.Replies.Count, Is.EqualTo(walk.VisitedBank ? 2 : 1));
                 if (!walk.SawSunset)
                 {
@@ -124,6 +125,56 @@ VAR attempted = false
                 Assert.That(session.TrySelect(0, "ask_sketch"));
                 Assert.That(session.Memory, Is.SameAs(walk));
             }
+        }
+
+        private static DialogueFrame ReadMessage(InkSession session, string reply)
+        {
+            Assert.That(session.TrySelect(session.Current.Revision, reply), Is.True, session.LastError);
+            var afterChoice = session.Memory;
+            Assert.That(session.TryAdvance(session.Current.Revision), Is.True, session.LastError);
+            Assert.That(session.Current.IsMessage, Is.True);
+            Assert.That(session.Memory, Is.SameAs(afterChoice));
+            return session.Current;
+        }
+
+        [Test]
+        public void SameWalkOnlyLeadsToASunsetMessageAfterDisclosure()
+        {
+            var walk = BankMemory.ObservedSunset("bank.sunset.day1");
+            var shared = Start(walk);
+            var privateWalk = Start(walk);
+            var sunset = ReadMessage(shared, "share_sunset");
+            var sketch = ReadMessage(privateWalk, "ask_sketch");
+
+            Assert.That(sunset.LineId, Is.EqualTo("sunset.message"));
+            Assert.That(sunset.Text, Does.Contain("десять хвилин").And.Contain("заходу сонця"));
+            Assert.That(shared.Memory.SourceFor("lada"), Is.Not.Null);
+            Assert.That(shared.Memory.SourceFor("other"), Is.Null);
+            Assert.That(privateWalk.Memory.SawSunset);
+            Assert.That(privateWalk.Memory.SourceFor("lada"), Is.Null);
+            Assert.That(sketch.LineId, Is.EqualTo("sketch.message"));
+            Assert.That(sketch.Text, Is.EqualTo(ReadMessage(Start(BankMemory.Skipped), "ask_sketch").Text));
+            Assert.That(sketch.Text, Does.Not.Contain("захід").And.Not.Contain("заходу"));
+        }
+
+        [Test]
+        public void FollowUpReadsOnlyTheCurrentCompanionsKnowledge()
+        {
+            var walk = BankMemory.ObservedSunset("bank.sunset.day1").ShareSunset("lada", "earlier");
+            var informed = ReadMessage(Start(walk, "lada"), "ask_sketch");
+            var uninformed = ReadMessage(Start(walk, "other"), "ask_sketch");
+
+            Assert.That(informed.LineId, Is.EqualTo("sunset.message"));
+            Assert.That(uninformed.LineId, Is.EqualTo("sketch.message"));
+            Assert.That(walk.SourceFor("other"), Is.Null);
+        }
+
+        [Test]
+        public void DaytimeVisitAloneDoesNotStartTheChalkConversation()
+        {
+            var sketch = ReadMessage(Start(BankMemory.Daytime), "ask_sketch");
+            Assert.That(sketch.LineId, Is.EqualTo("sketch.message"));
+            Assert.That(sketch.Text, Does.Contain("кеди").And.Not.Contain("крейди"));
         }
 
         [TestCase("share_sunset", "sunset", "термос")]

@@ -1,5 +1,6 @@
 VAR visited_bank = false
 VAR saw_sunset = false
+VAR told_companion = false
 
 -> evening
 
@@ -11,15 +12,23 @@ VAR saw_sunset = false
 
 === sunset ===
 Я теж завжди чекаю, поки вона зникне. Тільки зазвичай мені нікому про це сказати. # id:sunset.reaction # speaker:Лада
-Завтра на лавці буде місце для двох. Я захоплю термос. Ти з лимоном чи без? # id:sunset.message # speaker:Лада # message
--> END
+-> follow_up
 
 === visit ===
 Ага. Йому щоразу хтось домальовує вітрило крейдою. Після дощу я ходжу дивитися, якого воно тепер кольору. # id:visit.reaction # speaker:Лада
-Ти завтра вільна? Я знайшла вдома коробку кольорової крейди. # id:visit.message # speaker:Лада # message
--> END
+-> follow_up
 
 === sketch ===
 Тільки звідти видно всю вербу. Поки малювала, під нею змінилося сім пар взуття. Дерево вийшло так собі, а кеди гарні. # id:sketch.reaction # speaker:Лада
-Знайшла той малюнок. Уявляєш, на краю сторінки твої кеди. Ми тоді ще навіть не були знайомі. # id:sketch.message # speaker:Лада # message
+-> follow_up
+
+=== follow_up ===
+{
+    - told_companion:
+        Я все думаю про ті десять хвилин після заходу сонця. Може, завтра посидимо там удвох? Я візьму термос. # id:sunset.message # speaker:Лада # message
+    - visit > 0:
+        Ти завтра вільна? Я знайшла вдома коробку кольорової крейди. # id:visit.message # speaker:Лада # message
+    - else:
+        Знайшла той малюнок. Уявляєш, на краю сторінки твої кеди. Ми тоді ще навіть не були знайомі. # id:sketch.message # speaker:Лада # message
+}
 -> END
