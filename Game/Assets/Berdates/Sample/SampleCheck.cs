@@ -38,7 +38,8 @@ namespace Berdates.Sample
             yield return null;
             capture?.Invoke("River");
             walker.Move(Vector2.zero, new Vector2(118,10), false, dt);
-            Run(Vector2.right, 16);
+            // Stay between the centre and riverside streams for the length of the street.
+            Run(Vector2.right, 27);
             yield return null;
             capture?.Invoke("Return");
             walker.Move(Vector2.zero, new Vector2(-180,0), false, dt);
@@ -51,6 +52,78 @@ namespace Berdates.Sample
             Run(Vector2.left, 105);
             if (walker.Position.x < -4.1f || walker.Position.x > -3.85f)
                 throw new InvalidOperationException("Facade collision: " + walker.Position);
+            Run(Vector2.right, 45);
+            Run(Vector2.up, 85);
+        }
+
+        // Run in Play Mode and in the actual Windows player. Wait through the first pass
+        // without resetting the scene, then walk up to the same person on the second.
+        public static IEnumerator MeetOnReturn(StreetDemo street, Action<string> capture)
+        {
+            const float dt = 1f / 30f;
+            var camera = Camera.main;
+            var player = street.Walker;
+            var crowd = street.Crowd;
+            var lada = crowd.Companion;
+            var start = player.Position;
+            if (Vector3.Distance(start, FirstPersonWalk.Spawn) > .2f)
+                throw new InvalidOperationException("Expected the starting viewpoint: " + start);
+
+            bool Visible(Transform actor)
+            {
+                Vector3 chest = actor.position + Vector3.up * 1.25f;
+                Vector3 view = camera.WorldToViewportPoint(chest);
+                return view.x > 0 && view.x < 1 && view.y > 0 && view.y < 1 && view.z > 0 &&
+                    Physics.Linecast(camera.transform.position, chest, out var hit) && hit.transform == actor;
+            }
+            Physics.SyncTransforms();
+            var initial = lada.position;
+            if (!Visible(lada)) throw new InvalidOperationException("Lada obscured at spawn");
+            int outgoing = 0;
+            for (int i = 1; i < crowd.Count; i++)
+            {
+                Transform person = crowd.Person(i);
+                if (person.position.z > 36 || !Visible(person)) continue;
+                if (person.forward.z < .99f) throw new InvalidOperationException("Wrong flow direction");
+                outgoing++;
+            }
+            if (outgoing < 3 || lada.forward.z > -.99f)
+                throw new InvalidOperationException("Expected a single person facing the player");
+            bool missed = false;
+            int tick = 0;
+            for (; tick < 60 * 30; tick++)
+            {
+                crowd.Advance(dt, start);
+                float gap = Vector3.Distance(lada.position, start);
+                if (gap < .67f) throw new InvalidOperationException("Lada crossed the player");
+                if (tick == 60)
+                {
+                    if (lada.position.z >= initial.z - 2 || !Visible(lada))
+                        throw new InvalidOperationException("Lada did not approach");
+                    yield return null;
+                    capture?.Invoke("Oncoming");
+                }
+                if (!missed && lada.position.z < start.z - 2)
+                {
+                    missed = true;
+                    yield return null;
+                    capture?.Invoke("Missed");
+                }
+                if (missed && lada.position.z > 13 && lada.position.z < 14 && Visible(lada)) break;
+            }
+            if (!missed || tick >= 60 * 30 || crowd.Companion != lada || player.Position != start)
+                throw new InvalidOperationException("Missed the return pass");
+            for (int i = 0; i < 150 && Vector3.Distance(player.Position, lada.position) > 1.55f; i++)
+            {
+                player.Move(Vector2.up, Vector2.zero, false, dt);
+                crowd.Advance(dt, player.Position);
+            }
+            float distance = Vector3.Distance(player.Position, lada.position);
+            if (distance > 1.55f || distance < .67f || player.Position.z < start.z + 4 || !Visible(lada))
+                throw new InvalidOperationException("Could not reach Lada on return");
+            yield return null;
+            capture?.Invoke("SecondPass");
+            Debug.Log($"CROWD PASS: {outgoing} visible, returned at {(tick+1)*dt:F1}s, approached to {distance:F2}m");
         }
 
         public static IEnumerator WalkRoutes(Encounter encounter, Action<string> capture)
@@ -244,6 +317,8 @@ namespace Berdates.Sample
                     var walk = WalkStreet(street, capture);
                     while (walk.MoveNext()) yield return null;
                     Debug.Log("STREET PASS: stop, companion, rail, ends, facade");
+                    var crowd = MeetOnReturn(street, capture);
+                    while (crowd.MoveNext()) yield return null;
                 }
                 street.SetWalking(false);
                 yield return null;

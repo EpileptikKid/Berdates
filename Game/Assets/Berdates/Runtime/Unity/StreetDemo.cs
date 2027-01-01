@@ -23,6 +23,7 @@ namespace Berdates.Unity
         public bool Walking { get; private set; }
         public bool ReadDevices { get; set; } = true;
         public FirstPersonWalk Walker { get; private set; }
+        public StreetCrowd Crowd => street.Crowd;
 
         private void Start()
         {
@@ -41,7 +42,7 @@ namespace Berdates.Unity
             Walking = walking;
             dialogue.SetVisible(!walking);
             hud.style.display = walking ? DisplayStyle.Flex : DisplayStyle.None;
-            street.Companion.gameObject.SetActive(walking);
+            Crowd.Show(walking);
             riverView.fieldOfView = walking ? 65f : originalFov;
             if (walking) Walker.ApplyView();
             else riverView.transform.SetPositionAndRotation(original.position, original.rotation);
@@ -104,6 +105,7 @@ namespace Berdates.Unity
             Vector2 look = pointer == null || ignoreDelta ? Vector2.zero : pointer.delta.ReadValue() * .105f;
             ignoreDelta = false;
             Walker.Move(move, look, keys != null && keys.shiftKey.isPressed, Time.deltaTime);
+            Crowd.Advance(Mathf.Min(Time.deltaTime, .1f), Walker.Position);
         }
 
         private string BobText() => Walker.BobEnabled ? "Хитання увімк." : "Хитання вимк.";

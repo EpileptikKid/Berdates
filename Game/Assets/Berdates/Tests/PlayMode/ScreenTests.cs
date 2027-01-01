@@ -39,6 +39,49 @@ namespace Berdates.Tests
         }
 
         [UnityTest]
+        public IEnumerator MissedCompanionReturnsWithinReach()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            street.ReadDevices = false;
+            yield return SampleCheck.MeetOnReturn(street, null);
+        }
+
+        [UnityTest]
+        public IEnumerator CrowdReusesWalkersAndKeepsClearOfWaitingPlayer()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            street.ReadDevices = false;
+            var crowd = street.Crowd;
+            var pool = new UnityEngine.Transform[crowd.Count];
+            for (int i = 0; i < pool.Length; ++i) pool[i] = crowd.Person(i);
+            var blocked = new Vector3(1.11f,0,12);
+            float closest = float.MaxValue, pair = float.MaxValue;
+            int passes = 0;
+            for (int tick = 0; tick < 1000; ++tick)
+            {
+                var old = crowd.Companion.position;
+                crowd.Advance(.1f, blocked);
+                if (old.z >= 12 && crowd.Companion.position.z < 12) passes++;
+                for (int i = 0; i < pool.Length; i++)
+                {
+                    var p = pool[i].position;
+                    closest = System.Math.Min(closest, Vector3.Distance(p, blocked));
+                    for (int j = 0; j < i; ++j)
+                        pair = System.Math.Min(pair, Vector3.Distance(p, pool[j].position));
+                }
+            }
+            Assert.That(passes, Is.GreaterThanOrEqualTo(2));
+            Assert.That(closest, Is.InRange(.7f,.91f));
+            Assert.That(pair, Is.GreaterThan(.63f));
+            Assert.That(crowd.Count, Is.EqualTo(pool.Length));
+            for (int i = 0; i < pool.Length; i++) Assert.That(crowd.Person(i), Is.SameAs(pool[i]));
+        }
+
+        [UnityTest]
         public IEnumerator SpeedIsIndependentOfDiagonalInputPitchAndBobbing()
         {
             Vector3 withBob = default;
@@ -124,17 +167,22 @@ namespace Berdates.Tests
             {
                 yield return null;
                 var before = street.Walker.Position;
+                var lada = street.Crowd.Companion;
+                var firstPosition = lada.position;
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W, Key.LeftShift, Key.B));
                 InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(120,0) });
                 yield return null;
                 Assert.That(street.Walker.BobEnabled, Is.False);
                 Assert.That(street.Walker.Position.z, Is.GreaterThan(before.z));
+                Assert.That(lada.position.z, Is.LessThan(firstPosition.z));
                 var direction = Camera.main.transform.forward;
                 Assert.That(direction.x, Is.GreaterThan(.1f));
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.F4));
                 yield return null;
                 Assert.That(street.Walking, Is.False);
                 var stop = street.Walker.Position;
+                var paused = lada.position;
+                Assert.That(lada.gameObject.activeInHierarchy, Is.False);
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W, Key.B));
                 yield return null;
                 Assert.That(street.Walker.Position, Is.EqualTo(stop));
@@ -143,6 +191,8 @@ namespace Berdates.Tests
                 yield return null;
                 Assert.That(street.Walking);
                 Assert.That(street.Walker.Position, Is.EqualTo(stop));
+                Assert.That(lada.gameObject.activeInHierarchy, Is.True);
+                Assert.That(lada.position, Is.EqualTo(paused));
                 Assert.That(Camera.main.transform.forward, Is.EqualTo(direction));
             }
             finally
