@@ -133,8 +133,12 @@ namespace Berdates.Sample
             var companion = street.Crowd.Companion;
             Vector3 where = companion.position;
             Vector3 player = street.Walker.Position;
+            Vector3 eye = Camera.main.transform.position;
             Quaternion facing = Camera.main.transform.rotation;
             float rate = Time.timeScale;
+            var notice = root.Q("contact-notice");
+            if (street.Contacts.Count != 0 || notice.resolvedStyle.display != DisplayStyle.None)
+                throw new InvalidOperationException("Walking past must not grant a contact");
             if (!street.CanAddress || root.Q("speak-prompt").resolvedStyle.display != DisplayStyle.Flex)
                 throw new InvalidOperationException("Missing greeting prompt during second pass");
             street.SetPaused(true);
@@ -189,13 +193,21 @@ namespace Berdates.Sample
             capture?.Invoke("IntroInvitation");
             Next();
             yield return null;
+            if (street.Contacts.Count != 0 || notice.resolvedStyle.display != DisplayStyle.None)
+                throw new InvalidOperationException("The last line is still being read");
             Submit(root.Q<Button>("leave-meeting"));
             yield return null;
-            if (!street.Walking || !street.CanAddress || street.Walker.Position != player ||
+            if (!street.Walking || street.Walker.Position != player || Camera.main.transform.position != eye ||
                 companion.position != where || Camera.main.transform.rotation != facing || Time.timeScale != rate)
                 throw new InvalidOperationException("Failed to restore the walk");
+            if (street.Contacts.Count != 1 || !street.Contacts.TryGetValue(StreetCrowd.CompanionId, out var name) ||
+                name != "Лада" || notice.resolvedStyle.display != DisplayStyle.Flex ||
+                notice.Q<Label>(className: "contact-name").text != name || street.CanAddress)
+                throw new InvalidOperationException("Expected one visible contact after returning to the city");
+            capture?.Invoke("ContactAdded");
             Debug.Log("GREETING PASS: distance, pause, single greeting, resume, return");
             Debug.Log("INTRO PASS: promenade, portrait, detour, hurry, invitation");
+            Debug.Log("CONTACT PASS: no early contact, one named entry, original camera restored");
         }
 
         public static IEnumerator WalkRoutes(Encounter encounter, Action<string> capture)

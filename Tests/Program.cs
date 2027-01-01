@@ -66,8 +66,21 @@ internal static class Program
         }
     }
 
+    static void CheckContacts()
+    {
+        var book = new ContactBook();
+        var entries = book.Entries;
+        Check(entries.Count == 0 && book.TryAdd("lada", "Лада") && entries["lada"] == "Лада",
+            "A completed introduction adds a named contact");
+        Check(!book.TryAdd("lada", "Дівчина з альбомом") && entries.Count == 1 && entries["lada"] == "Лада",
+            "Repeated contact keeps the original entry");
+        Check(book.TryAdd("another", "Лада") && entries.Count == 2, "Contact identity is independent of the name");
+        Check(new ContactBook().Entries.Count == 0, "A new walk has its own contacts");
+    }
+
     static void Main()
     {
+        CheckContacts();
         const string path = "Game/Assets/Berdates/Runtime/Core/Berdates.Core.asmdef";
         using var assembly = JsonDocument.Parse(File.ReadAllText(path));
         var settings = assembly.RootElement;

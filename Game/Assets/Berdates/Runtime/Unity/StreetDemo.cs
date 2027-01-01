@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Berdates.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -14,6 +15,7 @@ namespace Berdates.Unity
         [SerializeField] private Camera riverView;
         [SerializeField] private Promenade street;
         [SerializeField] private StreetIntroduction introduction;
+        private readonly ContactBook contacts = new ContactBook();
         private IStorySession meeting;
         private Encounter dialogue;
         private Pose original;
@@ -34,6 +36,7 @@ namespace Berdates.Unity
         public bool ReadDevices { get; set; } = true;
         public FirstPersonWalk Walker { get; private set; }
         public StreetCrowd Crowd => street.Crowd;
+        public IReadOnlyDictionary<string, string> Contacts => contacts.Entries;
 
         private void Start()
         {
@@ -94,7 +97,7 @@ namespace Berdates.Unity
         private bool TryTarget(out float viewportX)
         {
             viewportX = .5f;
-            if (!Walking || Walker == null) return false;
+            if (!Walking || Walker == null || Contacts.ContainsKey(StreetCrowd.CompanionId)) return false;
             var companion = street.Companion;
             if (!companion.gameObject.activeInHierarchy ||
                 (companion.position - Walker.Position).sqrMagnitude > 3f * 3f) return false;
@@ -109,6 +112,7 @@ namespace Berdates.Unity
         {
             bool available = TryTarget(out float x);
             overlay.Hint(available, x);
+            overlay.UpdateNotice(Walking, Time.deltaTime);
         }
 
         public bool StartConversation()
@@ -147,6 +151,7 @@ namespace Berdates.Unity
 
         private void EndMeeting()
         {
+            bool added = contacts.TryAdd(StreetCrowd.CompanionId, introduction.ContactName);
             meeting = null;
             street.Companion.rotation = companionHeading;
             view = View.Street;
@@ -154,6 +159,7 @@ namespace Berdates.Unity
             hud.style.display = DisplayStyle.Flex;
             Walker.ApplyView();
             Capture(true);
+            if (added) overlay.ShowContact(introduction.ContactName);
         }
 
         public void SetPaused(bool paused)

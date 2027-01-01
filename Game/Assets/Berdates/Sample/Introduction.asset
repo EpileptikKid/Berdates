@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Introduction
   m_EditorClassIdentifier: Berdates.Unity::Berdates.Unity.StreetIntroduction
   characterId: lada
+  contactName: Лада
   locationId: promenade
   story: {fileID: 6231892579173505729, guid: 7a2103e11c534b53903de88a479c9f76, type: 3}
   portrait: {fileID: 2800000, guid: 92988d93d063434b90af685d6a67c238, type: 3}
