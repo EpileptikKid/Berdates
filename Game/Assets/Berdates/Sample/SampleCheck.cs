@@ -29,6 +29,8 @@ namespace Berdates.Sample
                 throw new InvalidOperationException("Could not stop near Lada: " + walker.Position);
             yield return null;
             capture?.Invoke("NearLada");
+            if (!street.CanAddress || street.Contacts.Count != 0)
+                throw new InvalidOperationException("Expected an optional first greeting");
             Run(Vector2.up, 60);
             if (walker.Position.z < 11.72f || walker.Position.z > 11.95f)
                 throw new InvalidOperationException("Lada collision: " + walker.Position);
@@ -44,7 +46,13 @@ namespace Berdates.Sample
             yield return null;
             capture?.Invoke("Return");
             walker.Move(Vector2.zero, new Vector2(-180,0), false, dt);
-            Run(Vector2.up, 440);
+            Run(Vector2.up, 60);
+            yield return null;
+            if (walker.Position.z <= street.Crowd.Companion.position.z + 2f ||
+                !street.Walking || street.CanAddress || street.Contacts.Count != 0)
+                throw new InvalidOperationException("Walking past must leave the introduction optional");
+            capture?.Invoke("WalkPast");
+            Run(Vector2.up, 380);
             if (walker.Position.z < 39.15f || walker.Position.z > 39.4f)
                 throw new InvalidOperationException("Far boundary: " + walker.Position);
             Run(Vector2.down, 640);
@@ -208,6 +216,72 @@ namespace Berdates.Sample
             Debug.Log("GREETING PASS: distance, pause, single greeting, resume, return");
             Debug.Log("INTRO PASS: promenade, portrait, detour, hurry, invitation");
             Debug.Log("CONTACT PASS: no early contact, one named entry, original camera restored");
+        }
+
+        // QA-03. A failed interaction only counts if Lada is still visible and within reach.
+        public static IEnumerator CheckRepeatGreeting(StreetDemo street, Action<string> capture)
+        {
+            var root = street.GetComponent<UIDocument>().rootVisualElement;
+            var companion = street.Crowd.Companion;
+            var player = street.Walker.Position;
+            var camera = Camera.main;
+            var facing = camera.transform.rotation;
+
+            void CheckStreet()
+            {
+                if (!street.Walking || street.Walker.Position != player || camera.transform.rotation != facing ||
+                    street.Contacts.Count != 1 || !street.Contacts.TryGetValue(StreetCrowd.CompanionId, out var name) ||
+                    name != "Лада" || root.Q("greeting").resolvedStyle.display != DisplayStyle.None ||
+                    root.Q("speak-prompt").resolvedStyle.display != DisplayStyle.None)
+                    throw new InvalidOperationException("Repeat changed the walk, meeting or contact");
+            }
+
+            float TryAgain()
+            {
+                Physics.SyncTransforms();
+                var target = companion.position + Vector3.up * 1.45f;
+                var point = camera.WorldToViewportPoint(target);
+                float distance = Vector3.Distance(player, companion.position);
+                if (distance > 3 || point.z <= 0 || point.x <= .04f || point.x >= .96f || point.y <= 0 || point.y >= 1 ||
+                    !Physics.Linecast(camera.transform.position, target, out var hit) || hit.transform != companion)
+                    throw new InvalidOperationException("Repeat out of reach or obstructed");
+                if (street.StartConversation()) throw new InvalidOperationException("Introduction reopened");
+                return distance;
+            }
+
+            // Leave the frame that closed the conversation and its input guard.
+            yield return null;
+            CheckStreet();
+            float near = TryAgain();
+            yield return null;
+            CheckStreet();
+
+            // Advance only the crowd in fixed steps until the same person passes and comes back.
+            bool passed = false;
+            const float dt = 1f / 30f;
+            int tick = 0;
+            for (; tick < 60 * 30; tick++)
+            {
+                street.Crowd.Advance(dt, player);
+                float ahead = companion.position.z - player.z;
+                if (ahead < -2f) passed = true;
+                if (passed && ahead > 2f && ahead < 2.6f && companion.forward.z < 0) break;
+            }
+            if (tick == 60 * 30 || street.Crowd.Companion != companion)
+                throw new InvalidOperationException("Acquaintance did not return");
+            // The notification uses the ordinary UI clock, independent of the accelerated route.
+            var notice = root.Q("contact-notice");
+            float deadline = Time.unscaledTime + 6f;
+            while (notice.resolvedStyle.display != DisplayStyle.None && Time.unscaledTime < deadline)
+                yield return null;
+            CheckStreet();
+            float returned = TryAgain();
+            yield return null;
+            CheckStreet();
+            if (notice.resolvedStyle.display != DisplayStyle.None)
+                throw new InvalidOperationException("Unexpected contact notification after repeat");
+            capture?.Invoke("RepeatPass");
+            Debug.Log($"QA-03 PASS: repeat at {near:F2}m, next lap at {returned:F2}m, one contact, no restart");
         }
 
         public static IEnumerator WalkRoutes(Encounter encounter, Action<string> capture)
@@ -405,6 +479,8 @@ namespace Berdates.Sample
                     while (crowd.MoveNext()) yield return null;
                     var greeting = CheckGreeting(street, capture);
                     while (greeting.MoveNext()) yield return null;
+                    var repeat = CheckRepeatGreeting(street, capture);
+                    while (repeat.MoveNext()) yield return null;
                 }
                 street.SetWalking(false);
                 yield return null;

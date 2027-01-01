@@ -74,6 +74,7 @@ namespace Berdates.Tests
             street.ReadDevices = false;
             yield return SampleCheck.MeetOnReturn(street, null);
             yield return SampleCheck.CheckGreeting(street, null);
+            yield return SampleCheck.CheckRepeatGreeting(street, null);
         }
 
         [UnityTest]
@@ -280,6 +281,16 @@ namespace Berdates.Tests
                 yield return null;
                 Assert.That(street.InMeeting, Is.False, "Held key reopened a greeting");
                 Assert.That(lada.position.z, Is.LessThan(people[0].z));
+                Keys();
+                yield return null;
+                Assert.That(Vector3.Distance(walker.Position, lada.position), Is.LessThan(3f));
+                Assert.That(Camera.main.WorldToViewportPoint(lada.position).z, Is.Positive);
+                Keys(Key.E);
+                yield return null;
+                Assert.That(street.Walking, Is.True, "A second E press reopened the introduction");
+                Assert.That(screen.Q("greeting").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                Assert.That(street.Contacts.Count, Is.EqualTo(1));
+                Assert.That(street.Contacts[StreetCrowd.CompanionId], Is.EqualTo("Лада"));
             }
             finally
             {
@@ -317,7 +328,8 @@ namespace Berdates.Tests
                 var position = walker.Position;
                 var eye = camera.position;
                 var facing = camera.rotation;
-                yield return Tap(Key.E);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                yield return null;
                 Assert.That(street.InMeeting, Is.True);
                 yield return Tap(Key.Enter);
                 yield return Tap(Key.Digit1, Key.W, Key.D);
@@ -331,10 +343,17 @@ namespace Berdates.Tests
                 yield return Tap(Key.Escape);
                 Assert.That(street.Contacts, Is.Empty);
                 InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(320, 210) });
-                yield return Tap(Key.Enter, Key.W);
+                // Check the return frame before another street update can settle the controller on the ground.
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Enter, Key.W));
+                yield return null;
                 Assert.That(street.Walking, Is.True);
                 Assert.That(walker.Position, Is.EqualTo(position));
                 Assert.That(camera.position, Is.EqualTo(eye));
+                Assert.That(camera.rotation, Is.EqualTo(facing));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+                Assert.That(walker.Position.x, Is.EqualTo(position.x));
+                Assert.That(walker.Position.z, Is.EqualTo(position.z));
                 Assert.That(camera.rotation, Is.EqualTo(facing));
                 Assert.That(street.Contacts.Count, Is.EqualTo(1));
                 Assert.That(street.Contacts["lada"], Is.EqualTo("Лада"));
