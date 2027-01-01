@@ -72,6 +72,16 @@ function Invoke-BerdatesStep([string]$task) {
     if ($run.result -ne "Passed" -or [int]$run.passed -lt 1 -or [int]$run.failed -gt 0) {
         throw "Test run incomplete. See $report"
     }
+    if ($task -eq "EditMode") {
+        # A green run without one of the required branch tests is incomplete.
+        foreach ($case in @("QA02_A_Skipped","QA02_B_Daytime","QA02_C_Then_D","QA02_D_Then_C")) {
+            $tests = $run.SelectNodes(".//test-case[@classname='Berdates.Tests.DialogueSlotTests' and @name='$case']")
+            if ($tests.Count -ne 1 -or $tests[0].result -ne "Passed") {
+                throw "Expected one passing $case test. See $report"
+            }
+            Write-Host "PASS $case"
+        }
+    }
     Write-Host "PASS $task ($($run.passed) tests)"
 }
 

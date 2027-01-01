@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Berdates.Adapters;
 using Berdates.Core;
 using Berdates.Unity;
@@ -30,6 +31,93 @@ namespace Berdates.Tests
         public void CleanUp()
         {
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        }
+
+        [Test]
+        public void QA02_A_Skipped()
+        {
+            var skipped = new InkSession(story, BankMemory.Skipped, "lada");
+            Assert.That(skipped.Current.Replies.Select(r => r.Id), Is.EqualTo(new[] { "ask_sketch" }));
+            slot.Write(skipped, "ask_sketch");
+            PlayFromSlot(skipped, "ask_sketch", "sketch", "кеди", null);
+        }
+
+        [Test]
+        public void QA02_B_Daytime()
+        {
+            var daytime = new InkSession(story, BankMemory.Daytime, "lada");
+            Assert.That(daytime.Current.Replies.Select(r => r.Id),
+                Is.EqualTo(new[] { "mention_visit", "ask_sketch" }));
+            slot.Write(daytime, "ask_sketch");
+            PlayFromSlot(daytime, "mention_visit", "visit", "крейди", null);
+        }
+
+        [TestCase(false, TestName = "QA02_C_Then_D")]
+        [TestCase(true, TestName = "QA02_D_Then_C")]
+        public void TwoAnswersFromOneSaveAreIndependent(bool shareFirst)
+        {
+            Assert.That(session.Current.Replies.Select(r => r.Id),
+                Is.EqualTo(new[] { "share_sunset", "ask_sketch" }));
+            slot.Write(session, "ask_sketch");
+            var path = Path.Combine(folder, "quick.json");
+            var before = File.ReadAllBytes(path);
+
+            InkSession Share() => PlayFromSlot(session, "share_sunset", "sunset", "заходу сонця",
+                "bank.question/share_sunset");
+            InkSession ChangeTopic() => PlayFromSlot(session, "ask_sketch", "sketch", "кеди", null);
+
+            var first = shareFirst ? Share() : ChangeTopic();
+            var second = shareFirst ? ChangeTopic() : Share();
+            var shared = shareFirst ? first : second;
+            var privateWalk = shareFirst ? second : first;
+
+            Assert.That(shared.Memory.SourceFor("lada"), Is.EqualTo("bank.question/share_sunset"));
+            Assert.That(privateWalk.Memory.SourceFor("lada"), Is.Null);
+            Assert.That(privateWalk.Current.Text, Does.Not.Contain("заходу").And.Not.Contain("захід"));
+            Assert.That(shared.Current.LineId, Is.Not.EqualTo(privateWalk.Current.LineId));
+            Assert.That(shared.Current.Text, Is.Not.EqualTo(privateWalk.Current.Text));
+            Assert.That(File.ReadAllBytes(path), Is.EqualTo(before), "The original question was overwritten.");
+        }
+
+        private InkSession PlayFromSlot(InkSession original, string reply, string branch, string keyword,
+            string expectedSource)
+        {
+            var loaded = slot.Load(out var focus);
+            var question = loaded.Current;
+            var start = loaded.Capture();
+            Assert.That(start.runId, Is.EqualTo(original.Capture().runId));
+            Assert.That(start.companionId, Is.EqualTo("lada"));
+            Assert.That(start.history.Length, Is.EqualTo(1));
+            Assert.That(start.history[0].isMessage, Is.False);
+            Assert.That(start.disclosures, Is.Empty);
+            Assert.That(question.LineId, Is.EqualTo("bank.question"));
+            Assert.That(question.Text, Is.EqualTo(original.Current.Text));
+            Assert.That(question.Replies.Select(r => (r.Id, r.Text)),
+                Is.EqualTo(original.Current.Replies.Select(r => (r.Id, r.Text))));
+            Assert.That(focus, Is.EqualTo("ask_sketch"));
+            Assert.That(loaded.Memory.VisitedBank, Is.EqualTo(original.Memory.VisitedBank));
+            Assert.That(loaded.Memory.ExperienceId, Is.EqualTo(original.Memory.ExperienceId));
+
+            Assert.That(loaded.TrySelect(question.Revision, reply), Is.True, loaded.LastError);
+            Assert.That(loaded.TrySelect(question.Revision, reply), Is.False);
+            Assert.That(loaded.Current.LineId, Is.EqualTo(branch + ".reaction"));
+            Assert.That(loaded.TryAdvance(loaded.Current.Revision), Is.True, loaded.LastError);
+            Assert.That(loaded.TryAdvance(loaded.Current.Revision), Is.False);
+            Assert.That(loaded.Current.LineId, Is.EqualTo(branch + ".message"), "Follow-up for " + reply);
+            Assert.That(loaded.Current.Text, Does.Contain(keyword));
+
+            var result = loaded.Capture();
+            Assert.That(loaded.Memory.VisitedBank, Is.EqualTo(original.Memory.VisitedBank));
+            Assert.That(loaded.Memory.ExperienceId, Is.EqualTo(original.Memory.ExperienceId));
+            Assert.That(loaded.Memory.SourceFor("lada"), Is.EqualTo(expectedSource));
+            Assert.That(loaded.Memory.SourceFor("other"), Is.Null);
+            Assert.That(result.disclosures.Length, Is.EqualTo(expectedSource == null ? 0 : 1));
+            Assert.That(result.history.Count(t => t.isMessage), Is.EqualTo(1), "Message count for " + reply);
+            Assert.That(result.history.Select(t => t.lineId),
+                Is.EqualTo(new[] { "bank.question", branch + ".reaction", branch + ".message" }));
+            Assert.That(result.history[1].replyId, Is.EqualTo(reply));
+            Assert.That(result.history[2].isMessage, Is.True);
+            return loaded;
         }
 
         [Test]
