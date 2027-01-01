@@ -1,6 +1,6 @@
 # Berdates
 
-[Беклог](Documentation/05-Backlog/Product-Backlog.md) · [План розробки](Documentation/04-Production/Production-Roadmap.md) · [Перевірки GitHub Actions](https://github.com/EpileptikKid/Berdates/actions/workflows/sample.yml)
+[Задачі](https://github.com/EpileptikKid/Berdates/issues) · [Етапи](https://github.com/EpileptikKid/Berdates/milestones) · [Беклог](Documentation/05-Backlog/Product-Backlog.md) · [План розробки](Documentation/04-Production/Production-Roadmap.md) · [Перевірки GitHub Actions](https://github.com/EpileptikKid/Berdates/actions/workflows/sample.yml)
 
 Україномовна гра про знайомства у Бердичеві. У першій сцені **«Перша зустріч»** Лада питає Ярину про вечір на березі. Можна розповісти про захід сонця або перевести розмову на малюнок. Після кожного вибору є окрема реакція й повідомлення.
 
