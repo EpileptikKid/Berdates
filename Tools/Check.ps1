@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet("Core", "EditMode", "PlayMode", "Build", "Player", "Frames", "Restart", "All")]
+    [ValidateSet("Core", "EditMode", "PlayMode", "Build", "Player", "Frames", "Restart", "Slots", "All")]
     [string] $Step = "Core",
     [string] $UnityPath = "$env:ProgramFiles\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe"
 )
@@ -22,6 +22,59 @@ function Invoke-BerdatesProcess([string]$file, [string[]]$options, [string]$log)
     }
 }
 
+function Invoke-BerdatesProbe([string]$runId, [string]$phase, [string]$suite) {
+    $stageLog = Join-Path $logs "$suite-$phase.log"
+    $arguments = @("-sampleCheck","-saveProbe",$phase,"-saveRun",$runId,
+        "-logFile",$stageLog,"-screen-fullscreen","0","-screen-width","1280","-screen-height","720")
+    Invoke-BerdatesProcess $player $arguments $stageLog
+    if (!(Select-String -LiteralPath $stageLog -SimpleMatch "SAVE PASS $phase $runId")) {
+        throw "Missing $suite result. See $stageLog"
+    }
+    Write-Host "PASS $suite / $phase"
+}
+
+function Get-BerdatesDialogue([string]$path) {
+    $envelope = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+    return ($envelope.payload | ConvertFrom-Json).dialogue
+}
+
+function Test-BerdatesSlots {
+    $samples = Join-Path $root "Tests\Fixtures\FirstEncounter\v1"
+    $question = Join-Path $samples "question.json"
+    $start = Get-BerdatesDialogue $question
+    foreach ($branch in @("sunset","sketch")) {
+        $prefix = if ($branch -eq "sketch") { "sketch-" } else { "" }
+        $runId = [Guid]::NewGuid().ToString("N")
+        # Match the Windows player's temporaryCachePath. Never write to LocalLow.
+        $folder = Join-Path ([IO.Path]::GetTempPath()) "Berdates\Berdates\BerdatesTests\$runId"
+        New-Item -Path $folder -ItemType Directory | Out-Null
+        $copy = Join-Path $folder "quick.json"
+        Copy-Item -LiteralPath $question -Destination $copy
+        Invoke-BerdatesProbe $runId "$($prefix)reaction" "Slots"
+
+        # Compare the live choice with its frozen result before testing the historical save.
+        $fixture = Join-Path $samples "$branch.json"
+        $expected = Get-BerdatesDialogue $fixture
+        $actual = Get-BerdatesDialogue $copy
+        if (!$start.runId -or $actual.runId -ne $start.runId -or $expected.runId -ne $start.runId) {
+            throw "Expected two branches of the same saved encounter."
+        }
+        foreach ($field in @("companionId","experienceId","visitedBank","revision","disclosures","history")) {
+            $observed = ConvertTo-Json -InputObject $actual.$field -Depth 8 -Compress
+            $reference = ConvertTo-Json -InputObject $expected.$field -Depth 8 -Compress
+            if ($observed -cne $reference) { throw "Unexpected $field in $branch" }
+        }
+        Copy-Item -LiteralPath $fixture -Destination $copy -Force
+        Invoke-BerdatesProbe $runId "$($prefix)message" "Slots"
+        Invoke-BerdatesProbe $runId "$($prefix)resume" "Slots"
+        $final = Get-BerdatesDialogue $copy
+        $messages = @($final.history | Where-Object isMessage)
+        if ($messages.Count -ne 1 -or $messages[0].lineId -ne "$branch.message") {
+            throw "Expected only one $branch message."
+        }
+    }
+}
+
 function Invoke-BerdatesStep([string]$task) {
     Write-Host "Berdates / $task"
     if ($task -eq "Core") {
@@ -30,17 +83,14 @@ function Invoke-BerdatesStep([string]$task) {
         return
     }
     $log = Join-Path $logs "$task.log"
+    if ($task -eq "Slots") {
+        Test-BerdatesSlots
+        return
+    }
     if ($task -eq "Restart") {
         $runId = [Guid]::NewGuid().ToString("N")
         foreach ($phase in @("question","reaction","message","resume")) {
-            $stageLog = Join-Path $logs "Restart-$phase.log"
-            $arguments = @("-sampleCheck","-saveProbe",$phase,"-saveRun",$runId,
-                "-logFile",$stageLog,"-screen-fullscreen","0","-screen-width","1280","-screen-height","720")
-            Invoke-BerdatesProcess $player $arguments $stageLog
-            if (!(Select-String -LiteralPath $stageLog -SimpleMatch "SAVE PASS $phase $runId")) {
-                throw "Missing restart result. See $stageLog"
-            }
-            Write-Host "PASS restart / $phase"
+            Invoke-BerdatesProbe $runId $phase "Restart"
         }
         return
     }
@@ -89,6 +139,6 @@ Push-Location $root
 try {
     New-Item -Path $logs -ItemType Directory -Force | Out-Null
     if ($Step -eq "All") {
-        foreach ($item in @("Core","EditMode","PlayMode","Build","Player","Restart")) { Invoke-BerdatesStep $item }
+        foreach ($item in @("Core","EditMode","PlayMode","Build","Player","Restart","Slots")) { Invoke-BerdatesStep $item }
     } else { Invoke-BerdatesStep $Step }
 } finally { Pop-Location }

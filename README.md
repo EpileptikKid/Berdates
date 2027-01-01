@@ -57,13 +57,15 @@ Set-Location Berdates
 .\Tools\Check.ps1 -Step EditMode
 .\Tools\Check.ps1 -Step All
 .\Tools\Check.ps1 -Step Restart
+.\Tools\Check.ps1 -Step Slots
 .\Tools\Check.ps1 -Step Frames
 ```
 
-- `Core` компілює ядро без Unity та Ink і перевіряє діалог, особистий досвід і знання окремих персонажів. Ці тести також запускає [GitHub Actions](.github/workflows/sample.yml).
+- `Core` компілює ядро без Unity та Ink, перевіряє діалог і порівнює модель знань із [трьома контрольними збереженнями Т1](Tests/Fixtures/FirstEncounter/v1). Ці тести також запускає [GitHub Actions](.github/workflows/sample.yml).
 - `EditMode` запускає Unity без графіки. Перевіряє вибір у справжньому сценарії, збереження, знання Лади й відновлення після помилки. [Як читати результати QA-02](#як-перевірити-дві-гілки).
-- `All` послідовно виконує `Core`, `EditMode`, `PlayMode`, `Build`, `Player` і `Restart`. Кожен етап можна запустити окремо. Збірка потрапляє до `Builds\Windows`. Тест `Player` автоматично проходить чотири [контрольні випадки](Documentation/05-Backlog/Product-Backlog.md#US-03) й закриває гру.
+- `All` послідовно виконує `Core`, `EditMode`, `PlayMode`, `Build`, `Player`, `Restart` і `Slots`. Кожен етап можна запустити окремо. Збірка потрапляє до `Builds\Windows`. Тест `Player` автоматично проходить чотири [контрольні випадки](Documentation/05-Backlog/Product-Backlog.md#US-03) й закриває гру.
 - `Restart` чотири рази запускає готову Windows-збірку й перевіряє відновлення запитання, реакції, повідомлення та резервної копії. Він використовує окремий тимчасовий слот і залишає збереження гравця без змін.
+- `Slots` потребує Windows-збірки з BD-014 або новішої. Якщо лишилася стара збірка, спершу запусти `Build`. Тест бере дві копії одного запитання, обирає різні відповіді та звіряє наслідки із записаними на Т1. Потім відновлює обидві контрольні реакції та перевіряє кожне повідомлення після перезапуску. Особистий профіль гравця лишається недоторканим.
 - `Frames` додатково зберігає кадри вибору (`Skipped.png`, `Daytime.png`, `Encounter.png`) та повідомлень (`sketch.png`, `visit.png`, `sunset.png`) в `Artifacts`. Читабельність тексту перевіряємо візуально.
 - Якщо Unity встановлено в іншому місці, додай параметр `-UnityPath` із повним шляхом до `Unity.exe`.
 
@@ -91,6 +93,7 @@ Set-Location Berdates
 | [Тести](Game/Assets/Berdates/Tests) | Компіляція сценарію, зміст відповідей і проходження сцени |
 | [План](Documentation/05-Backlog/Product-Backlog.md) | Задачі, залежності й критерії приймання |
 | [Перша перевірка](Documentation/09-Development/Sprint-01.md) | Межі прототипу, результати та наступне рішення |
+| [Огляд Т1](Documentation/09-Development/Sprint-02.md) | Два проходження з одного слота, облік часу другого циклу й рішення щодо Ink |
 
 ### Якщо перехід у діалозі не вдався
 
