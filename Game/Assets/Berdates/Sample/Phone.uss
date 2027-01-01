@@ -1,0 +1,200 @@
+#phone-layer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    color: rgb(45,32,52);
+}
+#phone-layer .unity-label {
+    -unity-text-generator: standard;
+    padding: 0;
+    margin: 0;
+}
+#phone-screen {
+    position: absolute;
+    border-radius: 32px;
+    background-color: rgb(248,241,234);
+    overflow: hidden;
+}
+#phone-status, #phone-header, #phone-icons, #phone-help {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+#phone-status {
+    height: 36px;
+    padding: 2px 24px 0;
+    background-color: rgb(255,250,243);
+}
+.phone-time {
+    font-size: 14px;
+    -unity-font-style: bold;
+}
+#phone-island {
+    width: 86px;
+    height: 21px;
+    border-radius: 12px;
+    position: absolute;
+    left: 121px;
+    top: 8px;
+    background-color: rgb(21,16,28);
+}
+#phone-icons { align-items: flex-end; }
+.signal-bar {
+    width: 3px;
+    margin-right: 1px;
+    border-radius: 1px;
+    background-color: rgb(45,32,52);
+}
+#battery {
+    margin-left: 6px;
+    width: 20px;
+    height: 11px;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: rgb(45,32,52);
+    padding: 1px;
+}
+#charge {
+    background-color: rgb(45,32,52);
+    width: 76%;
+    height: 100%;
+    border-radius: 1px;
+}
+#terminal {
+    background-color: rgb(45,32,52);
+    width: 2px;
+    height: 4px;
+    margin: 0 0 3px 1px;
+}
+#phone-header {
+    height: 54px;
+    background-color: rgb(255,250,243);
+    padding: 0 13px 6px;
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(232,215,203);
+}
+.phone-title {
+    -unity-font-style: bold;
+    font-size: 20px;
+}
+#phone-screen .unity-button {
+    margin: 0;
+    padding: 0;
+    min-height: 40px;
+    height: auto;
+    justify-content: center;
+    align-items: center;
+    border-radius: 17px;
+    border-width: 2px;
+    background-color: rgb(255,250,243);
+    color: rgb(120,47,68);
+    border-color: rgb(231,212,201);
+}
+#phone-screen .unity-button:hover { background-color: rgb(255,229,202); }
+#phone-screen .unity-button:focus { border-color: rgb(184,83,53); }
+#phone-screen .unity-button:active { background-color: rgb(255,200,152); }
+#phone-screen #phone-close, #phone-screen #phone-font {
+    width: 45px;
+    border-radius: 18px;
+}
+#phone-close .phone-label { font-size: 31px; }
+#phone-font .phone-label { font-size: 17px; }
+#phone-screen.large-print #phone-font {
+    background-color: rgb(104,50,78);
+    color: rgb(255,250,243);
+}
+#phone-thread {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    margin: 0;
+}
+#phone-thread .unity-scroller--vertical { width: 7px; margin: 12px 3px 12px 0; }
+#phone-thread .unity-scroller__low-button, #phone-thread .unity-scroller__high-button,
+#phone-thread #unity-low-button, #phone-thread #unity-high-button { display: none; }
+#phone-thread .unity-base-slider__tracker {
+    background-image: none;
+    background-color: rgba(163,118,120,.14);
+    width: 4px;
+    border-width: 0;
+}
+#phone-thread .unity-scroller .unity-base-slider__dragger {
+    background-color: rgb(163,118,120);
+    border-radius: 3px;
+    border-width: 0;
+    width: 5px;
+}
+#journal-page {
+    margin: 12px 7px 10px 13px;
+    background-color: rgb(255,253,249);
+    border-radius: 18px;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+#journal-photo { height: 108px; width: 100%; flex-shrink: 0; }
+#phone-layer .journal-date {
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: rgb(141,63,58);
+    -unity-font-style: bold;
+    margin: 14px 14px 4px;
+}
+#phone-layer .journal-message {
+    font-size: 18px;
+    white-space: normal;
+    margin: 4px 14px 15px;
+    flex-shrink: 0;
+    -unity-paragraph-spacing: 1px;
+}
+#phone-layer .large-print .journal-message { font-size: 25px; }
+#phone-replies, #phone-answer {
+    flex-shrink: 0;
+    background-color: rgb(255,250,243);
+    padding: 6px 13px 2px;
+    border-top-width: 1px;
+    border-top-color: rgb(232,215,203);
+}
+#phone-replies .unity-button, #phone-answer .unity-button {
+    margin: 4px 0;
+    padding: 8px 10px;
+    background-color: rgb(255,243,227);
+}
+.phone-label, .journal-saved {
+    font-size: 17px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+.large-print .phone-label, .large-print .journal-saved { font-size: 21px; }
+#phone-layer .journal-saved {
+    background-color: rgb(95,47,78);
+    color: rgb(255,251,246);
+    border-radius: 15px;
+    padding: 10px;
+    margin: 3px 0;
+}
+#phone-home {
+    width: 108px;
+    height: 5px;
+    border-radius: 3px;
+    margin: 7px 0 9px;
+    background-color: rgb(39,28,46);
+    align-self: center;
+}
+#phone-help {
+    position: absolute;
+    bottom: 28px;
+    left: 32px;
+    background-color: rgba(30,22,45,.94);
+    border-radius: 10px;
+    color: rgb(255,246,230);
+    padding: 12px 16px 12px 3px;
+    font-size: 15px;
+}
+#phone-layer .phone-shortcut {
+    color: rgb(255,206,129);
+    -unity-font-style: bold;
+    margin: 0 7px 0 14px;
+}

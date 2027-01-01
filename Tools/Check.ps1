@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet("Core", "EditMode", "PlayMode", "Build", "Player", "Frames", "Restart", "Slots", "All")]
+    [ValidateSet("Core", "EditMode", "PlayMode", "Build", "Player", "Frames", "FramesHD", "Restart", "Slots", "All")]
     [string] $Step = "Core",
     [string] $UnityPath = "$env:ProgramFiles\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe"
 )
@@ -94,11 +94,12 @@ function Invoke-BerdatesStep([string]$task) {
         }
         return
     }
-    if ($task -in @("Player","Frames")) {
+    if ($task -in @("Player","Frames","FramesHD")) {
         $started = [DateTime]::UtcNow
         $arguments = @("-sampleCheck","-logFile",$log,"-screen-fullscreen","0",
             "-screen-width","1280","-screen-height","720")
-        if ($task -eq "Frames") { $arguments += "-sampleFrames" }
+        if ($task -ne "Player") { $arguments += "-sampleFrames" }
+        if ($task -eq "FramesHD") { $arguments += "-sampleFullHD" }
         Invoke-BerdatesProcess $player $arguments $log
         if (!(Select-String -LiteralPath $log -SimpleMatch "STREET PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "CROWD PASS") -or
@@ -106,15 +107,17 @@ function Invoke-BerdatesStep([string]$task) {
             !(Select-String -LiteralPath $log -SimpleMatch "INTRO PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "CONTACT PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "QA-03 PASS") -or
+            !(Select-String -LiteralPath $log -SimpleMatch "PHONE PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "SAMPLE PASS")) {
-            throw "Missing street, crowd, greeting, introduction, contact, QA-03 or dialogue result. Check the current build and $log"
+            throw "Missing street, crowd, greeting, introduction, contact, QA-03, phone or dialogue result. Check the current build and $log"
         }
-        if ($task -eq "Frames") {
+        if ($task -ne "Player") {
+            $folder = if ($task -eq "FramesHD") { Join-Path $logs "FullHD" } else { $logs }
             $required = @("Street", "NearLada", "River", "Return", "Oncoming", "Missed", "SecondPass",
                 "Paused", "Greeting", "IntroChoice", "IntroReply", "IntroHurry", "IntroInvitation", "ContactAdded",
-                "WalkPast", "RepeatPass")
+                "WalkPast", "RepeatPass", "Phone", "PhoneLarge", "PhoneEnd", "PhoneAnswer")
             $frames = foreach ($name in $required) {
-                $image = Get-Item -LiteralPath (Join-Path $logs "$name.png")
+                $image = Get-Item -LiteralPath (Join-Path $folder "$name.png")
                 if ($image.LastWriteTimeUtc -lt $started) { throw "Stale frame $name" }
                 (Get-FileHash -LiteralPath $image.FullName).Hash
             }
@@ -157,6 +160,7 @@ function Invoke-BerdatesStep([string]$task) {
             "MissedCompanionReturnsWithinReach","CrowdReusesWalkersAndKeepsClearOfWaitingPlayer",
             "GreetingRequiresProximityViewAndClearSight","PausedStreetAndGreetingConsumeOneKeyPressAtATime",
             "KeyboardIntroductionReturnsControlAndKeepsOneContact",
+            "PhoneReturnsFocusAndPreservesReadingPosition",
             "PausedPreviewKeepsReplyAndRestoresFocus",
             "SpeedIsIndependentOfDiagonalInputPitchAndBobbing","StreetMouseKeyboardAndDialogueKeepSeparateControls")) {
             $tests = $run.SelectNodes(".//test-case[@name='$case']")
