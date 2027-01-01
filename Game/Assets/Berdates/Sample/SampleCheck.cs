@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 namespace Berdates.Sample
 {
-    // Runs only when explicitly requested for the public sample. Never touches a save slot.
+    // Runs only when explicitly requested. Save checks use a separate temporary slot.
     public static class SampleCheck
     {
         public static IEnumerator WalkRoutes(Encounter encounter, Action<string> capture)
@@ -31,7 +31,7 @@ namespace Berdates.Sample
                     screen.Q("bank.question") == null || screen.Q<Button>("ask_sketch") == null ||
                     (screen.Q<Button>("share_sunset") != null) != (walk == Encounter.Walk.Sunset) ||
                     (screen.Q<Button>("mention_visit") != null) != (walk == Encounter.Walk.Daytime) ||
-                    screen.Query<Button>().ToList().Count != (walk == Encounter.Walk.Skipped ? 1 : 2))
+                    screen.Query<Button>(className: "answer").ToList().Count != (walk == Encounter.Walk.Skipped ? 1 : 2))
                     throw new InvalidOperationException("Incorrect choices for " + walk);
                 if (branch == "sunset") capture?.Invoke("Encounter");
                 if (walk != Encounter.Walk.Sunset) capture?.Invoke(walk.ToString());
@@ -63,6 +63,73 @@ namespace Berdates.Sample
         }
 
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        // Each phase runs in a separate Windows process. Only the isolated slot survives.
+        private static IEnumerator SaveProbe(Encounter encounter, string phase, string run)
+        {
+            encounter.UseTemporarySlot(Guid.ParseExact(run, "N"));
+            var screen = encounter.GetComponent<UIDocument>().rootVisualElement;
+            if (phase == "question")
+            {
+                screen.Q<Button>("ask_sketch").Focus();
+                yield return null;
+            }
+            else
+            {
+                encounter.PreviewWalk(Encounter.Walk.Skipped);
+                yield return null;
+                Submit(screen.Q<Button>("load"));
+                yield return null;
+                yield return null;
+                if (screen.Q<Label>("slot-status")?.text != "Діалог відновлено")
+                    throw new InvalidOperationException("Load failed in " + phase);
+            }
+
+            switch (phase)
+            {
+                case "question":
+                    break;
+                case "reaction":
+                    if (screen.Q("bank.question") == null || screen.Q<Button>("share_sunset") == null ||
+                        screen.Q<Button>("ask_sketch") == null ||
+                        screen.focusController.focusedElement != screen.Q<Button>("ask_sketch"))
+                        throw new InvalidOperationException("Missing choices or focus after restart.");
+                    Submit(screen.Q<Button>("share_sunset"));
+                    yield return null;
+                    if (screen.Q("sunset.reaction") == null)
+                        throw new InvalidOperationException("Missing choice result.");
+                    break;
+                case "message":
+                    if (screen.Q("sunset.reaction") == null || screen.Q<Button>("share_sunset") != null)
+                        throw new InvalidOperationException("Unexpected position after choice.");
+                    Submit(screen.Q<Button>("next"));
+                    yield return null;
+                    break;
+                case "resume":
+                    RequireMessage(screen);
+                    if (!encounter.LoadDialogue()) throw new InvalidOperationException("Second load failed.");
+                    yield return null;
+                    RequireMessage(screen);
+                    if (!encounter.LoadDialogue(true) || screen.Q("sunset.reaction") == null)
+                        throw new InvalidOperationException("Backup does not contain previous reaction.");
+                    yield break;
+                default:
+                    throw new ArgumentException("Unknown save probe phase.");
+            }
+            if (phase == "message") RequireMessage(screen);
+            Submit(screen.Q<Button>("save"));
+            yield return null;
+            if (screen.Q<Label>("slot-status")?.text != "Діалог збережено")
+                throw new InvalidOperationException("Save failed in " + phase);
+        }
+
+        private static void RequireMessage(VisualElement screen)
+        {
+            var line = screen.Q("sunset.message")?.Q<Label>(className: "line");
+            if (line == null || !line.text.Contains("заходу сонця") || screen.Q<Button>("next") != null ||
+                screen.Q<Button>("restart") == null || screen.Query<Label>(className: "line").ToList().Count != 1)
+                throw new InvalidOperationException("Expected one final sunset message.");
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void RunIfRequested()
         {
@@ -103,7 +170,12 @@ namespace Berdates.Sample
                     SaveFrame(frame, folder, name);
                 };
             }
-            var suite = WalkRoutes(encounter, capture);
+            var args = Environment.GetCommandLineArgs();
+            int probe = Array.IndexOf(args, "-saveProbe");
+            int id = Array.IndexOf(args, "-saveRun");
+            string phase = probe >= 0 && probe + 1 < args.Length ? args[probe + 1] : null;
+            string run = id >= 0 && id + 1 < args.Length ? args[id + 1] : null;
+            var suite = probe >= 0 ? SaveProbe(encounter, phase, run) : WalkRoutes(encounter, capture);
             while (!failed)
             {
                 yield return new WaitForEndOfFrame();
@@ -117,7 +189,8 @@ namespace Berdates.Sample
                     failed = true;
                 }
             }
-            Debug.Log(failed ? "SAMPLE FAILED" : "SAMPLE PASS: sunset, sketch, skipped, daytime, replay");
+            Debug.Log(failed ? "SAMPLE FAILED" : probe >= 0 ? "SAVE PASS " + phase + " " + run :
+                "SAMPLE PASS: sunset, sketch, skipped, daytime, replay");
             Application.Quit(failed ? 1 : 0);
         }
 

@@ -61,6 +61,15 @@ internal static class Program
         Check(both.SourceFor("lada") == "first.story" && both.SourceFor("other") == "second.story"
             && BankMemory.ObservedSunset("bank.sunset.day2").SourceFor("lada") == null,
             "Knowledge is scoped to its recipient and experience");
+        var disclosures = both.CaptureDisclosures();
+        var restored = BankMemory.Restore(true, both.ExperienceId, disclosures);
+        disclosures[0] = default;
+        Check(restored.SourceFor("lada") == "first.story" && restored.SourceFor("other") == "second.story"
+            && restored.ExperienceId == both.ExperienceId, "Restore preserves independent disclosures");
+        var acceptedWithoutObservation = true;
+        try { BankMemory.Restore(true, null, shared.CaptureDisclosures()); }
+        catch (ArgumentException) { acceptedWithoutObservation = false; }
+        Check(!acceptedWithoutObservation, "Restore rejects knowledge without an observation");
         foreach (var walk in new[] { skipped, daytime })
         {
             var rejected = false;

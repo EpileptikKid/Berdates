@@ -33,6 +33,43 @@ namespace Berdates.Core
         public string SourceFor(string characterId) =>
             sources.TryGetValue(characterId, out var source) ? source : null;
 
+        [Serializable]
+        public struct Disclosure
+        {
+            public string characterId;
+            public string sourceEventId;
+        }
+
+        public Disclosure[] CaptureDisclosures()
+        {
+            var copy = new Disclosure[sources.Count];
+            int i = 0;
+            foreach (var pair in sources)
+                copy[i++] = new Disclosure { characterId = pair.Key, sourceEventId = pair.Value };
+            return copy;
+        }
+
+        public static BankMemory Restore(bool visitedBank, string experienceId, Disclosure[] disclosures)
+        {
+            if (disclosures == null) throw new ArgumentNullException(nameof(disclosures));
+            if (string.IsNullOrEmpty(experienceId))
+            {
+                if (disclosures.Length != 0) throw new ArgumentException("Knowledge without an observation.");
+                return visitedBank ? Daytime : Skipped;
+            }
+            if (!visitedBank || string.IsNullOrWhiteSpace(experienceId))
+                throw new ArgumentException("Invalid sunset observation.");
+
+            var restored = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var entry in disclosures)
+            {
+                if (string.IsNullOrWhiteSpace(entry.characterId) || string.IsNullOrWhiteSpace(entry.sourceEventId))
+                    throw new ArgumentException("Incomplete disclosure.");
+                restored.Add(entry.characterId, entry.sourceEventId);
+            }
+            return new BankMemory(true, experienceId, restored);
+        }
+
         public BankMemory ShareSunset(string characterId, string sourceEventId)
         {
             if (string.IsNullOrWhiteSpace(characterId))

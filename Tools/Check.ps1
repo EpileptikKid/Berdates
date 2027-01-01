@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet("Core", "EditMode", "PlayMode", "Build", "Player", "Frames", "All")]
+    [ValidateSet("Core", "EditMode", "PlayMode", "Build", "Player", "Frames", "Restart", "All")]
     [string] $Step = "Core",
     [string] $UnityPath = "$env:ProgramFiles\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe"
 )
@@ -30,6 +30,20 @@ function Invoke-BerdatesStep([string]$task) {
         return
     }
     $log = Join-Path $logs "$task.log"
+    if ($task -eq "Restart") {
+        $runId = [Guid]::NewGuid().ToString("N")
+        foreach ($phase in @("question","reaction","message","resume")) {
+            $stageLog = Join-Path $logs "Restart-$phase.log"
+            $arguments = @("-sampleCheck","-saveProbe",$phase,"-saveRun",$runId,
+                "-logFile",$stageLog,"-screen-fullscreen","0","-screen-width","1280","-screen-height","720")
+            Invoke-BerdatesProcess $player $arguments $stageLog
+            if (!(Select-String -LiteralPath $stageLog -SimpleMatch "SAVE PASS $phase $runId")) {
+                throw "Missing restart result. See $stageLog"
+            }
+            Write-Host "PASS restart / $phase"
+        }
+        return
+    }
     if ($task -in @("Player","Frames")) {
         $arguments = @("-sampleCheck","-logFile",$log,"-screen-fullscreen","0",
             "-screen-width","1280","-screen-height","720")
@@ -65,6 +79,6 @@ Push-Location $root
 try {
     New-Item -Path $logs -ItemType Directory -Force | Out-Null
     if ($Step -eq "All") {
-        foreach ($item in @("Core","EditMode","PlayMode","Build","Player")) { Invoke-BerdatesStep $item }
+        foreach ($item in @("Core","EditMode","PlayMode","Build","Player","Restart")) { Invoke-BerdatesStep $item }
     } else { Invoke-BerdatesStep $Step }
 } finally { Pop-Location }
