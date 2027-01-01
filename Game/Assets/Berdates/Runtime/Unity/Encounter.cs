@@ -45,6 +45,13 @@ namespace Berdates.Unity
             if (visible) root.Q<Button>(focusedAction)?.Focus();
         }
 
+        public void SetSuspended(bool suspended)
+        {
+            enabled = !suspended;
+            root.SetEnabled(!suspended);
+            if (!suspended) root.Q<Button>(focusedAction)?.Focus();
+        }
+
         private void Restart()
         {
             var memory = walk switch
@@ -216,8 +223,7 @@ namespace Berdates.Unity
         private void Update()
         {
             var keyboard = Keyboard.current;
-            if (keyboard == null) return;
-            if (keyboard.escapeKey.wasPressedThisFrame) Application.Quit();
+            if (keyboard == null || keyboard.escapeKey.wasPressedThisFrame || keyboard.f4Key.wasPressedThisFrame) return;
 
             if (keyboard.f5Key.wasPressedThisFrame) SaveDialogue();
             else if (keyboard.f9Key.wasPressedThisFrame) LoadDialogue();

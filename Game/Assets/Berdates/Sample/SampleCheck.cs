@@ -18,7 +18,8 @@ namespace Berdates.Sample
             {
                 for (int i = 0; i < frames; i++) walker.Move(direction, Vector2.zero, true, dt);
             }
-            if (!street.Walking) throw new InvalidOperationException("Expected street on start.");
+            if (!street.Walking || street.StartConversation())
+                throw new InvalidOperationException("Expected to be out of earshot at the start.");
             yield return null;
             capture?.Invoke("Street");
             Run(Vector2.up, 117);
@@ -124,6 +125,44 @@ namespace Berdates.Sample
             yield return null;
             capture?.Invoke("SecondPass");
             Debug.Log($"CROWD PASS: {outgoing} visible, returned at {(tick+1)*dt:F1}s, approached to {distance:F2}m");
+        }
+
+        public static IEnumerator CheckGreeting(StreetDemo street, Action<string> capture)
+        {
+            var root = street.GetComponent<UIDocument>().rootVisualElement;
+            var companion = street.Crowd.Companion;
+            Vector3 where = companion.position;
+            Vector3 player = street.Walker.Position;
+            Quaternion facing = Camera.main.transform.rotation;
+            float rate = Time.timeScale;
+            if (!street.CanAddress || root.Q("speak-prompt").resolvedStyle.display != DisplayStyle.Flex)
+                throw new InvalidOperationException("Missing greeting prompt during second pass");
+            street.SetPaused(true);
+            yield return null;
+            capture?.Invoke("Paused");
+            if (!street.Paused || Time.timeScale != 0 || street.StartConversation())
+                throw new InvalidOperationException("Greeting accepted while paused");
+            Submit(root.Q<Button>("resume-game"));
+            yield return null;
+            if (!street.CanAddress || Time.timeScale != rate || companion.position != where ||
+                !street.StartConversation() || street.StartConversation())
+                throw new InvalidOperationException("Expected just one greeting after resume");
+            yield return null;
+            if (!street.InMeeting || street.StartConversation() || root.Q("greeting").resolvedStyle.display != DisplayStyle.Flex)
+                throw new InvalidOperationException("Greeting not active or repeated");
+            capture?.Invoke("Greeting");
+            street.SetPaused(true);
+            yield return null;
+            street.SetPaused(false);
+            yield return null;
+            if (!street.InMeeting || !companion.gameObject.activeInHierarchy)
+                throw new InvalidOperationException("Meeting lost after pause");
+            Submit(root.Q<Button>("leave-meeting"));
+            yield return null;
+            if (!street.Walking || !street.CanAddress || street.Walker.Position != player ||
+                companion.position != where || Camera.main.transform.rotation != facing || Time.timeScale != rate)
+                throw new InvalidOperationException("Failed to restore the walk");
+            Debug.Log("GREETING PASS: distance, pause, single greeting, resume, return");
         }
 
         public static IEnumerator WalkRoutes(Encounter encounter, Action<string> capture)
@@ -319,6 +358,8 @@ namespace Berdates.Sample
                     Debug.Log("STREET PASS: stop, companion, rail, ends, facade");
                     var crowd = MeetOnReturn(street, capture);
                     while (crowd.MoveNext()) yield return null;
+                    var greeting = CheckGreeting(street, capture);
+                    while (greeting.MoveNext()) yield return null;
                 }
                 street.SetWalking(false);
                 yield return null;

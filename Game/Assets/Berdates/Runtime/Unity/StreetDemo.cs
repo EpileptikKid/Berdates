@@ -5,7 +5,7 @@ using Cursor = UnityEngine.Cursor;
 
 namespace Berdates.Unity
 {
-    // The street and the T1 dialogue are independent test views until the meeting is connected.
+    // The first greeting belongs to the street. F4 keeps the independent T1 preview available.
     [DefaultExecutionOrder(100)]
     [RequireComponent(typeof(Encounter), typeof(UIDocument))]
     public sealed class StreetDemo : MonoBehaviour
@@ -17,10 +17,17 @@ namespace Berdates.Unity
         private float originalFov;
         private VisualElement hud;
         private Label bob;
-        private Label mouse;
-        private bool captured;
+        private StreetOverlay overlay;
+        private Quaternion companionHeading;
+        private float previousTimeScale;
+        private int lastTransition = -1;
         private bool ignoreDelta;
-        public bool Walking { get; private set; }
+        private enum View { Street, Meeting, Preview }
+        private View view;
+        public bool Walking => view == View.Street && !Paused;
+        public bool InMeeting => view == View.Meeting;
+        public bool Paused { get; private set; }
+        public bool CanAddress => TryTarget(out _);
         public bool ReadDevices { get; set; } = true;
         public FirstPersonWalk Walker { get; private set; }
         public StreetCrowd Crowd => street.Crowd;
@@ -33,13 +40,16 @@ namespace Berdates.Unity
             var player = new GameObject("Walker");
             player.transform.SetParent(transform, false);
             Walker = new FirstPersonWalk(player.transform, riverView.transform);
-            CreateHud(GetComponent<UIDocument>().rootVisualElement);
+            var panel = GetComponent<UIDocument>().rootVisualElement;
+            CreateHud(panel);
+            overlay = new StreetOverlay(panel, hud, EndMeeting, () => SetPaused(false));
             SetWalking(true);
         }
 
         public void SetWalking(bool walking)
         {
-            Walking = walking;
+            if (Paused || InMeeting) return;
+            view = walking ? View.Street : View.Preview;
             dialogue.SetVisible(!walking);
             hud.style.display = walking ? DisplayStyle.Flex : DisplayStyle.None;
             Crowd.Show(walking);
@@ -51,49 +61,117 @@ namespace Berdates.Unity
 
         private void Capture(bool value)
         {
-            captured = value;
             ignoreDelta = true;
             if (ReadDevices && !Application.isBatchMode)
             {
                 Cursor.lockState = value ? CursorLockMode.Locked : CursorLockMode.None;
                 Cursor.visible = !value;
             }
-            if (!value) hud.visible = true;
-            mouse.style.display = value ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         private void OnApplicationFocus(bool focused)
         {
-            if (!focused && Walking && captured) Capture(false);
+            if (!focused && overlay != null && ReadDevices && !Application.isBatchMode)
+                SetPaused(true);
+        }
+
+        private void OnEnable()
+        {
+            if (overlay == null) return;
+            if (Paused) Time.timeScale = 0;
+            Capture(Walking);
         }
 
         private void OnDisable()
         {
-            if (captured) Capture(false);
+            if (Paused) Time.timeScale = previousTimeScale;
+            if (overlay != null) Capture(false);
+        }
+
+        private bool TryTarget(out float viewportX)
+        {
+            viewportX = .5f;
+            if (!Walking || Walker == null) return false;
+            var companion = street.Companion;
+            if (!companion.gameObject.activeInHierarchy ||
+                (companion.position - Walker.Position).sqrMagnitude > 3f * 3f) return false;
+            var target = companion.position + Vector3.up * 1.45f;
+            var point = riverView.WorldToViewportPoint(target);
+            viewportX = point.x;
+            return point.z > 0 && point.x > .04f && point.x < .96f && point.y > 0 && point.y < 1 &&
+                Physics.Linecast(riverView.transform.position, target, out var hit) && hit.transform == companion;
+        }
+
+        private void LateUpdate()
+        {
+            bool available = TryTarget(out float x);
+            overlay.Hint(available, x);
+        }
+
+        public bool StartConversation()
+        {
+            if (lastTransition == Time.frameCount || !CanAddress) return false;
+            lastTransition = Time.frameCount;
+            view = View.Meeting;
+            var companion = street.Companion;
+            companionHeading = companion.rotation;
+            Crowd.FacePlayer(Walker.Position);
+            riverView.transform.LookAt(companion.position + Vector3.up * 1.34f);
+            hud.style.display = DisplayStyle.None;
+            overlay.ShowMeeting(true);
+            Capture(false);
+            return true;
+        }
+
+        private void EndMeeting()
+        {
+            if (!InMeeting || Paused || lastTransition == Time.frameCount) return;
+            lastTransition = Time.frameCount;
+            street.Companion.rotation = companionHeading;
+            view = View.Street;
+            overlay.ShowMeeting(false);
+            hud.style.display = DisplayStyle.Flex;
+            Walker.ApplyView();
+            Capture(true);
+        }
+
+        public void SetPaused(bool paused)
+        {
+            if (Paused == paused) return;
+            lastTransition = Time.frameCount;
+            if (paused) previousTimeScale = Time.timeScale;
+            Time.timeScale = paused ? 0 : previousTimeScale;
+            Paused = paused;
+            if (view == View.Preview) dialogue.SetSuspended(paused);
+            hud.style.display = Walking ? DisplayStyle.Flex : DisplayStyle.None;
+            overlay.ShowPause(paused, InMeeting);
+            Capture(Walking);
         }
 
         private void Update()
         {
-            if (!ReadDevices) return;
+            if (!ReadDevices || lastTransition == Time.frameCount) return;
             var keys = Keyboard.current;
+            if (keys != null && keys.escapeKey.wasPressedThisFrame)
+            {
+                SetPaused(!Paused);
+                return;
+            }
+            if (Paused) return;
+            if (InMeeting)
+            {
+                if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame))
+                    EndMeeting();
+                return;
+            }
             if (keys != null && keys.f4Key.wasPressedThisFrame)
             {
                 SetWalking(!Walking);
                 return;
             }
             if (!Walking) return;
+            if (keys != null && keys.eKey.wasPressedThisFrame && StartConversation()) return;
             var pointer = Mouse.current;
-            if (keys != null && keys.escapeKey.wasPressedThisFrame)
-            {
-                if (captured) Capture(false);
-                else Application.Quit();
-                return;
-            }
-            if (!captured)
-            {
-                if (pointer != null && pointer.leftButton.wasPressedThisFrame) Capture(true);
-                return;
-            }
             if (keys != null && keys.bKey.wasPressedThisFrame)
             {
                 Walker.BobEnabled = !Walker.BobEnabled;
@@ -118,8 +196,6 @@ namespace Berdates.Unity
             hud.Add(heading);
             heading.Add(new Label("БЕРДИЧІВ    /    20:48"));
             heading.Add(new Label("Набережна") { name = "street-name" });
-            mouse = new Label("Клацни, щоб продовжити     ·     Esc  Вийти") { name = "mouse-unlocked" };
-            hud.Add(mouse);
             var controls = new VisualElement { name = "walk-controls" };
             hud.Add(controls);
             Label Hint(string key, string text)
@@ -137,6 +213,7 @@ namespace Berdates.Unity
             bob = Hint("B", BobText());
             Hint("F4", "Діалог Т1");
             Hint("H", "Підказки");
+            Hint("Esc", "Пауза");
         }
     }
 }

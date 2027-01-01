@@ -102,11 +102,13 @@ function Invoke-BerdatesStep([string]$task) {
         Invoke-BerdatesProcess $player $arguments $log
         if (!(Select-String -LiteralPath $log -SimpleMatch "STREET PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "CROWD PASS") -or
+            !(Select-String -LiteralPath $log -SimpleMatch "GREETING PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "SAMPLE PASS")) {
-            throw "Missing street, crowd or dialogue result. Check the current build and $log"
+            throw "Missing street, crowd, greeting or dialogue result. Check the current build and $log"
         }
         if ($task -eq "Frames") {
-            $required = @("Street", "NearLada", "River", "Return", "Oncoming", "Missed", "SecondPass")
+            $required = @("Street", "NearLada", "River", "Return", "Oncoming", "Missed", "SecondPass",
+                "Paused", "Greeting")
             $frames = foreach ($name in $required) {
                 $image = Get-Item -LiteralPath (Join-Path $logs "$name.png")
                 if ($image.LastWriteTimeUtc -lt $started) { throw "Stale frame $name" }
@@ -147,6 +149,8 @@ function Invoke-BerdatesStep([string]$task) {
     if ($task -eq "PlayMode") {
         foreach ($case in @("StreetStopsAtLadaRailPlantersAndFacade","StreetFurnitureBlocksMovement",
             "MissedCompanionReturnsWithinReach","CrowdReusesWalkersAndKeepsClearOfWaitingPlayer",
+            "GreetingRequiresProximityViewAndClearSight","PausedStreetAndGreetingConsumeOneKeyPressAtATime",
+            "PausedPreviewKeepsReplyAndRestoresFocus",
             "SpeedIsIndependentOfDiagonalInputPitchAndBobbing","StreetMouseKeyboardAndDialogueKeepSeparateControls")) {
             $tests = $run.SelectNodes(".//test-case[@name='$case']")
             if ($tests.Count -ne 1 -or $tests[0].result -ne "Passed") {

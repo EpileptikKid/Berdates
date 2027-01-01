@@ -8,6 +8,8 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Camera = UnityEngine.Camera;
+using Physics = UnityEngine.Physics;
+using Time = UnityEngine.Time;
 using Vector2 = UnityEngine.Vector2;
 using Vector3 = UnityEngine.Vector3;
 
@@ -15,6 +17,31 @@ namespace Berdates.Tests
 {
     public sealed class ScreenTests
     {
+        [UnityTest]
+        public IEnumerator GreetingRequiresProximityViewAndClearSight()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            street.ReadDevices = false;
+            var walker = street.Walker;
+            Assert.That(street.StartConversation(), Is.False, "Too far");
+            for (int i = 0; i < 110; i++)
+                walker.Move(Vector2.up, Vector2.zero, true, 1f / 60);
+            Assert.That(street.CanAddress, Is.True);
+            walker.Move(Vector2.zero, new Vector2(180,0), false, 1f / 60);
+            Assert.That(street.StartConversation(), Is.False, "Behind the player");
+            walker.Move(Vector2.zero, new Vector2(-180,0), false, 1f / 60);
+            var other = street.Crowd.Person(1);
+            var previous = other.position;
+            other.position = (walker.Position + street.Crowd.Companion.position) * .5f;
+            Physics.SyncTransforms();
+            Assert.That(street.StartConversation(), Is.False, "Another pedestrian in the way");
+            other.position = previous;
+            Physics.SyncTransforms();
+            Assert.That(street.CanAddress, Is.True);
+        }
+
         [UnityTest]
         public IEnumerator DialogueLabelsUseStandardTextGeneration()
         {
@@ -46,6 +73,7 @@ namespace Berdates.Tests
             var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
             street.ReadDevices = false;
             yield return SampleCheck.MeetOnReturn(street, null);
+            yield return SampleCheck.CheckGreeting(street, null);
         }
 
         [UnityTest]
@@ -155,6 +183,127 @@ namespace Berdates.Tests
     // Isolate the keyboard from the editor window and any physical devices, including in batch mode.
     public sealed class WalkInputTests : InputTestFixture
     {
+        [UnityTest]
+        public IEnumerator PausedStreetAndGreetingConsumeOneKeyPressAtATime()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            var screen = street.GetComponent<UIDocument>().rootVisualElement;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            void Keys(params Key[] keys) => InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys));
+            float rate = Time.timeScale;
+            try
+            {
+                Keys(Key.E);
+                yield return null;
+                Assert.That(street.InMeeting, Is.False);
+                var walker = street.Walker;
+                var lada = street.Crowd.Companion;
+                for (int i = 0; i < 110; i++) walker.Move(Vector2.up, Vector2.zero, true, 1f / 60);
+                yield return null;
+                Assert.That(street.CanAddress, Is.True, "Holding E on the way in must not auto-start");
+                Keys(Key.Escape, Key.E);
+                yield return null;
+                Assert.That(street.Paused, Is.True);
+                Assert.That(Time.timeScale, Is.Zero);
+                var position = walker.Position;
+                var look = Camera.main.transform.rotation;
+                var people = new Vector3[street.Crowd.Count];
+                for (int i = 0; i < people.Length; i++) people[i] = street.Crowd.Person(i).position;
+                Keys(Key.W, Key.B, Key.F4);
+                InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(230, 190) });
+                yield return null;
+                Keys(Key.E);
+                yield return null;
+                Assert.That(street.Paused && !street.InMeeting && walker.BobEnabled, Is.True);
+                Assert.That(walker.Position, Is.EqualTo(position));
+                Assert.That(Camera.main.transform.rotation, Is.EqualTo(look));
+                for (int i = 0; i < people.Length; i++)
+                    Assert.That(street.Crowd.Person(i).position, Is.EqualTo(people[i]));
+                Keys(Key.Escape);
+                yield return null;
+                Assert.That(Time.timeScale, Is.EqualTo(rate));
+                Assert.That(street.CanAddress, Is.True);
+                Keys(Key.E, Key.W);
+                yield return null;
+                Assert.That(street.InMeeting, Is.True);
+                var toPlayer = position - lada.position;
+                toPlayer.y = 0;
+                Assert.That(Vector3.Dot(lada.forward, toPlayer.normalized), Is.GreaterThan(.99f));
+                var meetingView = Camera.main.transform.rotation;
+                yield return null;
+                Keys(Key.F4);
+                yield return null;
+                Keys(Key.E);
+                yield return null;
+                Assert.That(street.InMeeting, Is.True);
+                Assert.That(screen.Query("greeting").ToList().Count, Is.EqualTo(1));
+                Keys(Key.Escape);
+                yield return null;
+                Assert.That(street.Paused && street.InMeeting, Is.True);
+                Keys();
+                yield return null;
+                Keys(Key.Escape);
+                yield return null;
+                Assert.That(!street.Paused && street.InMeeting, Is.True);
+                Assert.That(Camera.main.transform.rotation, Is.EqualTo(meetingView));
+                Keys(Key.Enter, Key.E);
+                yield return null;
+                Assert.That(street.Walking, Is.True);
+                Assert.That(walker.Position, Is.EqualTo(position));
+                Assert.That(Camera.main.transform.rotation, Is.EqualTo(look));
+                Assert.That(lada.position, Is.EqualTo(people[0]));
+                yield return null;
+                Assert.That(street.InMeeting, Is.False, "Held key reopened a greeting");
+                Assert.That(lada.position.z, Is.LessThan(people[0].z));
+            }
+            finally
+            {
+                street.SetPaused(false);
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.RemoveDevice(keyboard);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PausedPreviewKeepsReplyAndRestoresFocus()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            var root = street.GetComponent<UIDocument>().rootVisualElement;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                street.SetWalking(false);
+                yield return null;
+                var choice = root.Q<Button>("ask_sketch");
+                choice.Focus();
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
+                yield return null;
+                Assert.That(street.Paused, Is.True);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.F1, Key.F4, Key.Digit1));
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Digit2));
+                yield return null;
+                Assert.That(root.Q<Button>("share_sunset"), Is.Not.Null);
+                Assert.That(root.Q<Button>("ask_sketch"), Is.SameAs(choice));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
+                yield return null;
+                yield return null;
+                Assert.That(street.Paused || street.Walking, Is.False);
+                Assert.That(root.focusController.focusedElement, Is.SameAs(choice));
+            }
+            finally
+            {
+                street.SetPaused(false);
+                InputSystem.RemoveDevice(keyboard);
+            }
+        }
+
         [UnityTest]
         public IEnumerator StreetMouseKeyboardAndDialogueKeepSeparateControls()
         {

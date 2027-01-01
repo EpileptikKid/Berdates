@@ -69,6 +69,12 @@ namespace Berdates.Unity
             Step(0,0);
         }
 
+        public void StandStill()
+        {
+            weight = 0;
+            Step(0, 0);
+        }
+
         public void Step(float distance, float seconds)
         {
             phase = Mathf.Repeat(phase + distance / (stride * scale), 1f);
