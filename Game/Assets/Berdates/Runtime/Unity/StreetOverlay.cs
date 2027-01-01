@@ -1,4 +1,5 @@
 using System;
+using Berdates.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -11,26 +12,36 @@ namespace Berdates.Unity
         private readonly VisualElement meeting;
         private readonly VisualElement pause;
         private readonly Button resume;
-        private readonly Button leave;
+        private readonly Label speaker;
+        private readonly Label line;
+        private readonly VisualElement actions;
+        private readonly Action<DialogueFrame, string> step;
 
-        public StreetOverlay(VisualElement root, VisualElement hud, Action closeMeeting, Action unpause)
+        public StreetOverlay(VisualElement root, VisualElement hud, StreetIntroduction introduction,
+            Action<DialogueFrame, string> step, Action unpause)
         {
+            this.step = step;
             prompt = Row(hud, "speak-prompt");
             Text(prompt, "E", "key");
             Text(prompt, "Заговорити", "prompt-text");
             prompt.style.display = DisplayStyle.None;
 
-            // Temporary first line until the authored introduction is connected.
             meeting = Row(root, "greeting");
             meeting.AddToClassList("street-layer");
+            meeting.Add(new Image { name = "intro-backdrop", image = introduction.Backdrop,
+                scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore });
+            meeting.Add(new Image { name = "intro-portrait", image = introduction.Portrait,
+                scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore });
             var card = Row(meeting, "greeting-card");
             card.AddToClassList("card");
             var caption = Row(card, "greeting-caption");
             caption.AddToClassList("caption");
-            Text(caption, "Ярина", "speaker");
-            Text(caption, "ЗНАЙОМСТВО", "eyebrow");
-            Text(card, "Привіт! Маєш хвилинку?", "greeting-line");
-            leave = ActionButton(card, "leave-meeting", "Enter", "Повернутися до прогулянки", closeMeeting);
+            speaker = Text(caption, "", "speaker");
+            speaker.name = "intro-speaker";
+            Text(caption, "НАБЕРЕЖНА    /    20:48", "eyebrow");
+            line = Text(card, "", "greeting-line");
+            line.name = "intro-line";
+            actions = Row(card, "intro-actions");
             meeting.style.display = DisplayStyle.None;
 
             pause = Row(root, "pause");
@@ -54,15 +65,31 @@ namespace Berdates.Unity
         public void ShowMeeting(bool active)
         {
             meeting.style.display = active ? DisplayStyle.Flex : DisplayStyle.None;
-            if (active) leave.schedule.Execute(leave.Focus);
+        }
+
+        public void Render(DialogueFrame frame)
+        {
+            speaker.text = frame.Speaker;
+            line.text = frame.Text;
+            actions.Clear();
+            if (frame.Replies.Count == 0)
+            {
+                ActionButton(actions, frame.CanAdvance ? "intro-next" : "leave-meeting", "Enter",
+                    frame.CanAdvance ? "Далі" : "Повернутися до прогулянки", () => step(frame, null));
+                return;
+            }
+            for (int i = 0; i < frame.Replies.Count; i++)
+            {
+                var reply = frame.Replies[i];
+                ActionButton(actions, reply.Id, (i + 1).ToString(), reply.Text, () => step(frame, reply.Id));
+            }
         }
 
         public void ShowPause(bool active, bool inMeeting)
         {
-            if (inMeeting) meeting.style.display = active ? DisplayStyle.None : DisplayStyle.Flex;
+            if (inMeeting) meeting.SetEnabled(!active);
             pause.style.display = active ? DisplayStyle.Flex : DisplayStyle.None;
             if (active) resume.schedule.Execute(resume.Focus);
-            else if (inMeeting) leave.schedule.Execute(leave.Focus);
         }
 
         private static VisualElement Row(VisualElement parent, string name)
@@ -72,11 +99,12 @@ namespace Berdates.Unity
             return element;
         }
 
-        private static void Text(VisualElement parent, string value, string style)
+        private static Label Text(VisualElement parent, string value, string style)
         {
             var label = new Label(value) { pickingMode = PickingMode.Ignore };
             label.AddToClassList(style);
             parent.Add(label);
+            return label;
         }
 
         private static Button ActionButton(VisualElement parent, string id, string key, string text, Action click)

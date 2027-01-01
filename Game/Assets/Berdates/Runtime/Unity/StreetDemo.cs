@@ -1,3 +1,4 @@
+using Berdates.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -12,6 +13,8 @@ namespace Berdates.Unity
     {
         [SerializeField] private Camera riverView;
         [SerializeField] private Promenade street;
+        [SerializeField] private StreetIntroduction introduction;
+        private IStorySession meeting;
         private Encounter dialogue;
         private Pose original;
         private float originalFov;
@@ -42,7 +45,7 @@ namespace Berdates.Unity
             Walker = new FirstPersonWalk(player.transform, riverView.transform);
             var panel = GetComponent<UIDocument>().rootVisualElement;
             CreateHud(panel);
-            overlay = new StreetOverlay(panel, hud, EndMeeting, () => SetPaused(false));
+            overlay = new StreetOverlay(panel, hud, introduction, StepMeeting, () => SetPaused(false));
             SetWalking(true);
         }
 
@@ -111,6 +114,7 @@ namespace Berdates.Unity
         public bool StartConversation()
         {
             if (lastTransition == Time.frameCount || !CanAddress) return false;
+            meeting = introduction.Begin(StreetCrowd.CompanionId, Promenade.LocationId);
             lastTransition = Time.frameCount;
             view = View.Meeting;
             var companion = street.Companion;
@@ -119,14 +123,31 @@ namespace Berdates.Unity
             riverView.transform.LookAt(companion.position + Vector3.up * 1.34f);
             hud.style.display = DisplayStyle.None;
             overlay.ShowMeeting(true);
+            overlay.Render(meeting.Current);
             Capture(false);
             return true;
         }
 
+        private void StepMeeting(DialogueFrame frame, string replyId)
+        {
+            if (!InMeeting || Paused || lastTransition == Time.frameCount || frame != meeting.Current)
+                return;
+            lastTransition = Time.frameCount;
+            if (replyId == null && frame.Replies.Count == 0 && !frame.CanAdvance)
+            {
+                EndMeeting();
+                return;
+            }
+            bool changed = replyId == null
+                ? meeting.TryAdvance(frame.Revision)
+                : meeting.TrySelect(frame.Revision, replyId);
+            if (changed) overlay.Render(meeting.Current);
+            else if (meeting.LastError != null) Debug.LogError(meeting.LastError);
+        }
+
         private void EndMeeting()
         {
-            if (!InMeeting || Paused || lastTransition == Time.frameCount) return;
-            lastTransition = Time.frameCount;
+            meeting = null;
             street.Companion.rotation = companionHeading;
             view = View.Street;
             overlay.ShowMeeting(false);
@@ -160,8 +181,17 @@ namespace Berdates.Unity
             if (Paused) return;
             if (InMeeting)
             {
-                if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame))
-                    EndMeeting();
+                if (keys == null) return;
+                var frame = meeting.Current;
+                if (frame.Replies.Count == 0)
+                {
+                    if (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)
+                        StepMeeting(frame, null);
+                }
+                else if (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame)
+                    StepMeeting(frame, frame.Replies[0].Id);
+                else if (frame.Replies.Count > 1 && (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame))
+                    StepMeeting(frame, frame.Replies[1].Id);
                 return;
             }
             if (keys != null && keys.f4Key.wasPressedThisFrame)

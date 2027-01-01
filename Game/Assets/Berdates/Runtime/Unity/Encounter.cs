@@ -18,7 +18,7 @@ namespace Berdates.Unity
         [SerializeField] private InkFile story;
         [SerializeField] private StyleSheet style;
         private Walk walk = Walk.Sunset;
-        private const string CompanionId = "lada";
+        private const string CompanionId = StreetCrowd.CompanionId;
         private InkSession session;
         private DialogueSlot slot;
         private string focusedAction;

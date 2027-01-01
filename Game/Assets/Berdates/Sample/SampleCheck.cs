@@ -157,12 +157,45 @@ namespace Berdates.Sample
             yield return null;
             if (!street.InMeeting || !companion.gameObject.activeInHierarchy)
                 throw new InvalidOperationException("Meeting lost after pause");
+            if (root.Q<Image>("intro-portrait").image.name != "Lada" ||
+                root.Q<Image>("intro-backdrop").image.name != "Promenade")
+                throw new InvalidOperationException("Wrong illustration for this meeting");
+            var speaker = root.Q<Label>("intro-speaker");
+            var line = root.Q<Label>("intro-line");
+            void Next() => Submit(root.Q<Button>("intro-next"));
+            Next();
+            yield return null;
+            if (root.Q<Button>("ask_map") == null || speaker.text != "Дівчина з альбомом")
+                throw new InvalidOperationException("Expected both questions before learning her name");
+            capture?.Invoke("IntroChoice");
+            Submit(root.Q<Button>("ask_detour"));
+            yield return null;
+            if (!line.text.Contains("п’ять вікон"))
+                throw new InvalidOperationException("Unexpected answer about the detour");
+            capture?.Invoke("IntroReply");
+            Next();
+            yield return null;
+            Next();
+            yield return null;
+            if (speaker.text != "Лада" || !line.text.Contains("бігти"))
+                throw new InvalidOperationException("Missing Lada's introduction");
+            capture?.Invoke("IntroHurry");
+            Next();
+            yield return null;
+            Next();
+            yield return null;
+            if (speaker.text != "Лада" || !line.text.Contains("Напишеш мені ввечері?"))
+                throw new InvalidOperationException("Missing invitation to stay in touch");
+            capture?.Invoke("IntroInvitation");
+            Next();
+            yield return null;
             Submit(root.Q<Button>("leave-meeting"));
             yield return null;
             if (!street.Walking || !street.CanAddress || street.Walker.Position != player ||
                 companion.position != where || Camera.main.transform.rotation != facing || Time.timeScale != rate)
                 throw new InvalidOperationException("Failed to restore the walk");
             Debug.Log("GREETING PASS: distance, pause, single greeting, resume, return");
+            Debug.Log("INTRO PASS: promenade, portrait, detour, hurry, invitation");
         }
 
         public static IEnumerator WalkRoutes(Encounter encounter, Action<string> capture)

@@ -103,12 +103,13 @@ function Invoke-BerdatesStep([string]$task) {
         if (!(Select-String -LiteralPath $log -SimpleMatch "STREET PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "CROWD PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "GREETING PASS") -or
+            !(Select-String -LiteralPath $log -SimpleMatch "INTRO PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "SAMPLE PASS")) {
-            throw "Missing street, crowd, greeting or dialogue result. Check the current build and $log"
+            throw "Missing street, crowd, greeting, introduction or dialogue result. Check the current build and $log"
         }
         if ($task -eq "Frames") {
             $required = @("Street", "NearLada", "River", "Return", "Oncoming", "Missed", "SecondPass",
-                "Paused", "Greeting")
+                "Paused", "Greeting", "IntroChoice", "IntroReply", "IntroHurry", "IntroInvitation")
             $frames = foreach ($name in $required) {
                 $image = Get-Item -LiteralPath (Join-Path $logs "$name.png")
                 if ($image.LastWriteTimeUtc -lt $started) { throw "Stale frame $name" }
@@ -137,6 +138,8 @@ function Invoke-BerdatesStep([string]$task) {
         throw "Test run incomplete. See $report"
     }
     if ($task -eq "EditMode") {
+        $intro = $run.SelectNodes(".//test-case[@classname='Berdates.Tests.StoryTests' and @methodname='IntroductionEndsWithAnInvitation' and @result='Passed']")
+        if ($intro.Count -ne 2) { throw "Expected two passing introduction routes. See $report" }
         # A green run without one of the required branch tests is incomplete.
         foreach ($case in @("QA02_A_Skipped","QA02_B_Daytime","QA02_C_Then_D","QA02_D_Then_C")) {
             $tests = $run.SelectNodes(".//test-case[@classname='Berdates.Tests.DialogueSlotTests' and @name='$case']")

@@ -6,6 +6,7 @@ namespace Berdates.Unity
     // Each route has a straight section along the river and two turns out of sight behind the facades.
     public sealed class StreetCrowd
     {
+        public const string CompanionId = "lada";
         private const float Start = -7.5f, End = 41.5f, CornerX = -2.65f, Alley = 7.7f;
         private const float LadaLane = -.4f;
         private readonly List<Mesh> meshes = new List<Mesh>();

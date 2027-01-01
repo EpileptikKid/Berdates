@@ -255,6 +255,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Berdates.Unity::Berdates.Unity.StreetDemo
   riverView: {fileID: 2132892351}
   street: {fileID: 113795588}
+  introduction: {fileID: 11400000, guid: 39ef92a37d66446bb6a43f5b915f80a8, type: 2}
 --- !u!114 &1360251402
 MonoBehaviour:
   m_ObjectHideFlags: 0
