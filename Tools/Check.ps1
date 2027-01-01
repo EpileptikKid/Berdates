@@ -105,12 +105,14 @@ function Invoke-BerdatesStep([string]$task) {
             !(Select-String -LiteralPath $log -SimpleMatch "GREETING PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "INTRO PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "CONTACT PASS") -or
+            !(Select-String -LiteralPath $log -SimpleMatch "QA-03 PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "SAMPLE PASS")) {
-            throw "Missing street, crowd, greeting, introduction, contact or dialogue result. Check the current build and $log"
+            throw "Missing street, crowd, greeting, introduction, contact, QA-03 or dialogue result. Check the current build and $log"
         }
         if ($task -eq "Frames") {
             $required = @("Street", "NearLada", "River", "Return", "Oncoming", "Missed", "SecondPass",
-                "Paused", "Greeting", "IntroChoice", "IntroReply", "IntroHurry", "IntroInvitation", "ContactAdded")
+                "Paused", "Greeting", "IntroChoice", "IntroReply", "IntroHurry", "IntroInvitation", "ContactAdded",
+                "WalkPast", "RepeatPass")
             $frames = foreach ($name in $required) {
                 $image = Get-Item -LiteralPath (Join-Path $logs "$name.png")
                 if ($image.LastWriteTimeUtc -lt $started) { throw "Stale frame $name" }

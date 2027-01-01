@@ -28,9 +28,11 @@
 
 У [BD-018](https://github.com/EpileptikKid/Berdates/issues/18) знайомство на набережній отримало портрет, фон і дві гілки розмови. [Перевірка обох запитань](../../README.md#як-перевірити-зустріч-у-натовпі).
 
-У [BD-019](https://github.com/EpileptikKid/Berdates/issues/19) обидві гілки можна пройти клавіатурою. Після завершення розмови гравець повертається на те саме місце й отримує контакт Лади до кінця поточного запуску сцени. Наступна задача — [BD-020](#BD-020), перевірити повторне звернення в збірці й зафіксувати ознаки, за якими можна впізнати Ладу.
+У [BD-019](https://github.com/EpileptikKid/Berdates/issues/19) обидві гілки можна пройти клавіатурою. Після завершення розмови гравець повертається на те саме місце й отримує контакт Лади до кінця поточного запуску сцени.
 
-**[Задачі в GitHub](https://github.com/EpileptikKid/Berdates/issues) · [Етапи Т0–Т5](https://github.com/EpileptikKid/Berdates/milestones) · [Цикл 03](https://github.com/EpileptikKid/Berdates/issues?q=is%3Aissue%20label%3Acycle-03%20sort%3Acreated-asc)**
+У [BD-020](https://github.com/EpileptikKid/Berdates/issues/20) перевірено повторне звернення до Лади після знайомства. [Огляд циклу 03 та QA-03](../09-Development/Sprint-03.md) описує проходження й ознаки для спостерігача. Наступна задача — [BD-021](#BD-021), прототип телефона в руці.
+
+**[Задачі в GitHub](https://github.com/EpileptikKid/Berdates/issues) · [Етапи Т0–Т5](https://github.com/EpileptikKid/Berdates/milestones) · [Цикл 04](https://github.com/EpileptikKid/Berdates/issues?q=is%3Aissue%20label%3Acycle-04%20sort%3Acreated-asc)**
 
 У таблицях нижче кожен номер BD відкриває відповідну картку GitHub. У колонці «Після» посилання ведуть до попередніх задач у цьому документі. Поточний стан роботи дивись у картці.
 
