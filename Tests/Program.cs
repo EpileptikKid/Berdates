@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.IO;
 using Berdates.Core;
@@ -10,6 +12,58 @@ internal static class Program
     {
         if (!valid) throw new Exception(test);
         Console.WriteLine("PASS " + test);
+    }
+
+    // These are frozen outputs of the Windows player, not freshly generated expectations.
+    static JsonElement ReadSlot(string name)
+    {
+        string path = $"Tests/Fixtures/FirstEncounter/v1/{name}.json";
+        using var file = JsonDocument.Parse(File.ReadAllText(path));
+        var payload = file.RootElement.GetProperty("payload").GetString();
+        var checksum = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(payload)));
+        if (checksum != file.RootElement.GetProperty("checksum").GetString())
+            throw new InvalidDataException($"Invalid checksum in {path}");
+        using var save = JsonDocument.Parse(payload);
+        if (save.RootElement.GetProperty("contentSetId").GetString() != "sample.first-encounter")
+            throw new InvalidDataException($"Wrong content set in {path}");
+        return save.RootElement.GetProperty("dialogue").Clone();
+    }
+
+    static void CheckSlots(BankMemory walk)
+    {
+        var question = ReadSlot("question");
+        var run = question.GetProperty("runId").GetString();
+        var story = question.GetProperty("storyRevision").GetString();
+        Check(Guid.TryParseExact(run, "N", out _) && !string.IsNullOrEmpty(story)
+            && question.GetProperty("visitedBank").GetBoolean() == walk.VisitedBank
+            && question.GetProperty("experienceId").GetString() == walk.ExperienceId
+            && question.GetProperty("disclosures").GetArrayLength() == 0
+            && question.GetProperty("history").GetArrayLength() == 1
+            && question.GetProperty("history")[0].GetProperty("lineId").GetString() == "bank.question",
+            "T1: saved question retains the private observation");
+
+        foreach (var (branch, reply, expected) in new[] {
+            ("sketch", "ask_sketch", walk),
+            ("sunset", "share_sunset", walk.ShareSunset("lada", "bank.question/share_sunset"))
+        })
+        {
+            var saved = ReadSlot(branch);
+            var entries = saved.GetProperty("disclosures").Deserialize<BankMemory.Disclosure[]>(
+                new JsonSerializerOptions { IncludeFields = true });
+            var actual = BankMemory.Restore(saved.GetProperty("visitedBank").GetBoolean(),
+                saved.GetProperty("experienceId").GetString(), entries);
+            var turns = saved.GetProperty("history");
+            Check(saved.GetProperty("runId").GetString() == run
+                && saved.GetProperty("storyRevision").GetString() == story
+                && saved.GetProperty("companionId").GetString() == "lada"
+                && actual.ExperienceId == expected.ExperienceId
+                && actual.SourceFor("lada") == expected.SourceFor("lada")
+                && entries.Length == expected.CaptureDisclosures().Length
+                && turns.GetArrayLength() == 2
+                && turns[1].GetProperty("replyId").GetString() == reply
+                && turns[1].GetProperty("lineId").GetString() == branch + ".reaction",
+                "T1: Windows reaction and knowledge match Core for " + reply);
+        }
     }
 
     static void Main()
@@ -45,6 +99,7 @@ internal static class Program
         var skipped = BankMemory.Skipped;
         var daytime = BankMemory.Daytime;
         var privateView = BankMemory.ObservedSunset("bank.sunset.day1");
+        CheckSlots(privateView);
         var shared = privateView.ShareSunset("lada", "first.story");
         Check(!skipped.VisitedBank && !skipped.SawSunset && skipped.SourceFor("lada") == null,
             "A: skipped the bank");

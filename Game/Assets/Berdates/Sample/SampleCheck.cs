@@ -68,6 +68,11 @@ namespace Berdates.Sample
         {
             encounter.UseTemporarySlot(Guid.ParseExact(run, "N"));
             var screen = encounter.GetComponent<UIDocument>().rootVisualElement;
+            const string sketchPrefix = "sketch-";
+            bool sketch = phase?.StartsWith(sketchPrefix, StringComparison.Ordinal) == true;
+            if (sketch) phase = phase.Substring(sketchPrefix.Length);
+            string branch = sketch ? "sketch" : "sunset";
+            string reply = sketch ? "ask_sketch" : "share_sunset";
             if (phase == "question")
             {
                 screen.Q<Button>("ask_sketch").Focus();
@@ -93,41 +98,43 @@ namespace Berdates.Sample
                         screen.Q<Button>("ask_sketch") == null ||
                         screen.focusController.focusedElement != screen.Q<Button>("ask_sketch"))
                         throw new InvalidOperationException("Missing choices or focus after restart.");
-                    Submit(screen.Q<Button>("share_sunset"));
+                    Submit(screen.Q<Button>(reply));
                     yield return null;
-                    if (screen.Q("sunset.reaction") == null)
-                        throw new InvalidOperationException("Missing choice result.");
+                    if (screen.Q(branch + ".reaction") == null)
+                        throw new InvalidOperationException("Missing choice result for " + reply);
                     break;
                 case "message":
-                    if (screen.Q("sunset.reaction") == null || screen.Q<Button>("share_sunset") != null)
+                    if (screen.Q(branch + ".reaction") == null || screen.Q<Button>("share_sunset") != null)
                         throw new InvalidOperationException("Unexpected position after choice.");
                     Submit(screen.Q<Button>("next"));
                     yield return null;
                     break;
                 case "resume":
-                    RequireMessage(screen);
+                    RequireMessage(screen, branch);
                     if (!encounter.LoadDialogue()) throw new InvalidOperationException("Second load failed.");
                     yield return null;
-                    RequireMessage(screen);
-                    if (!encounter.LoadDialogue(true) || screen.Q("sunset.reaction") == null)
+                    RequireMessage(screen, branch);
+                    if (!encounter.LoadDialogue(true) || screen.Q(branch + ".reaction") == null)
                         throw new InvalidOperationException("Backup does not contain previous reaction.");
                     yield break;
                 default:
                     throw new ArgumentException("Unknown save probe phase.");
             }
-            if (phase == "message") RequireMessage(screen);
+            if (phase == "message") RequireMessage(screen, branch);
             Submit(screen.Q<Button>("save"));
             yield return null;
             if (screen.Q<Label>("slot-status")?.text != "Діалог збережено")
                 throw new InvalidOperationException("Save failed in " + phase);
         }
 
-        private static void RequireMessage(VisualElement screen)
+        private static void RequireMessage(VisualElement screen, string branch)
         {
-            var line = screen.Q("sunset.message")?.Q<Label>(className: "line");
-            if (line == null || !line.text.Contains("заходу сонця") || screen.Q<Button>("next") != null ||
+            var line = screen.Q(branch + ".message")?.Q<Label>(className: "line");
+            string keyword = branch == "sunset" ? "заходу сонця" : "кеди";
+            if (line == null || !line.text.Contains(keyword) ||
+                line.text.Contains("заходу сонця") != (branch == "sunset") || screen.Q<Button>("next") != null ||
                 screen.Q<Button>("restart") == null || screen.Query<Label>(className: "line").ToList().Count != 1)
-                throw new InvalidOperationException("Expected one final sunset message.");
+                throw new InvalidOperationException("Expected one final message for " + branch);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
