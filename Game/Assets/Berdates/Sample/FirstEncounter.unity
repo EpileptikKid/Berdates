@@ -233,6 +233,7 @@ GameObject:
   - component: {fileID: 1360251404}
   - component: {fileID: 1360251403}
   - component: {fileID: 1360251402}
+    - component: {fileID: 1360251405}
   m_Layer: 0
   m_Name: Conversation
   m_TagString: Untagged
@@ -240,6 +241,20 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &1360251405
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1360251401}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b4fbd9538014b1f8bcf8aa714a047e4, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Berdates.Unity::Berdates.Unity.StreetDemo
+  riverView: {fileID: 2132892351}
+  street: {fileID: 113795588}
 --- !u!114 &1360251402
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -386,7 +401,7 @@ Camera:
     y: 0
     width: 1
     height: 1
-  near clip plane: 0.3
+  near clip plane: 0.04
   far clip plane: 300
   field of view: 60
   orthographic: 0

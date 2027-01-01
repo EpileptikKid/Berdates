@@ -10,6 +10,49 @@ namespace Berdates.Sample
     // Runs only when explicitly requested. Save checks use a separate temporary slot.
     public static class SampleCheck
     {
+        public static IEnumerator WalkStreet(StreetDemo street, Action<string> capture)
+        {
+            var walker = street.Walker;
+            const float dt = 1f / 60f;
+            void Run(Vector2 direction, int frames)
+            {
+                for (int i = 0; i < frames; i++) walker.Move(direction, Vector2.zero, true, dt);
+            }
+            if (!street.Walking) throw new InvalidOperationException("Expected street on start.");
+            yield return null;
+            capture?.Invoke("Street");
+            Run(Vector2.up, 117);
+            var stop = walker.Position;
+            walker.Move(Vector2.zero, Vector2.zero, false, dt);
+            if (Mathf.Abs(stop.z - 10.96f) > .08f || Mathf.Abs(stop.z - walker.Position.z) > .002f)
+                throw new InvalidOperationException("Could not stop near Lada: " + walker.Position);
+            yield return null;
+            capture?.Invoke("NearLada");
+            Run(Vector2.up, 60);
+            if (walker.Position.z < 11.72f || walker.Position.z > 11.95f)
+                throw new InvalidOperationException("Lada collision: " + walker.Position);
+            Run(Vector2.right, 75);
+            if (walker.Position.x < 2.35f || walker.Position.x > 2.55f)
+                throw new InvalidOperationException("Rail collision: " + walker.Position);
+            walker.Move(Vector2.zero, new Vector2(62,-10), false, dt);
+            yield return null;
+            capture?.Invoke("River");
+            walker.Move(Vector2.zero, new Vector2(118,10), false, dt);
+            Run(Vector2.right, 16);
+            yield return null;
+            capture?.Invoke("Return");
+            walker.Move(Vector2.zero, new Vector2(-180,0), false, dt);
+            Run(Vector2.up, 440);
+            if (walker.Position.z < 39.15f || walker.Position.z > 39.4f)
+                throw new InvalidOperationException("Far boundary: " + walker.Position);
+            Run(Vector2.down, 640);
+            if (walker.Position.z < -5.4f || walker.Position.z > -5.15f)
+                throw new InvalidOperationException("Start boundary: " + walker.Position);
+            Run(Vector2.left, 105);
+            if (walker.Position.x < -4.1f || walker.Position.x > -3.85f)
+                throw new InvalidOperationException("Facade collision: " + walker.Position);
+        }
+
         public static IEnumerator WalkRoutes(Encounter encounter, Action<string> capture)
         {
             var screen = encounter.GetComponent<UIDocument>().rootVisualElement;
@@ -142,7 +185,11 @@ namespace Berdates.Sample
         {
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-sampleCheck") < 0) return;
             var encounter = UnityEngine.Object.FindAnyObjectByType<Encounter>();
-            if (encounter != null) encounter.StartCoroutine(Verify(encounter));
+            if (encounter != null)
+            {
+                encounter.GetComponent<StreetDemo>().ReadDevices = false;
+                encounter.StartCoroutine(Verify(encounter));
+            }
             else Application.Quit(2);
         }
 
@@ -156,6 +203,7 @@ namespace Berdates.Sample
             };
             yield return null;
             Action<string> capture = null;
+            Action renderView = null;
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-sampleFrames") >= 0)
             {
                 var folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../Artifacts"));
@@ -167,9 +215,15 @@ namespace Berdates.Sample
                 frame.Create();
                 var camera = Camera.main;
                 camera.targetTexture = view;
-                camera.Render();
                 document.panelSettings.targetTexture = frame;
                 document.rootVisualElement.style.backgroundImage = Background.FromRenderTexture(view);
+                // The hidden player window may not drive a camera pass between test steps.
+                renderView = () =>
+                {
+                    camera.Render();
+                    document.rootVisualElement.MarkDirtyRepaint();
+                };
+                renderView();
                 yield return new WaitForSecondsRealtime(2f);
                 capture = name =>
                 {
@@ -182,13 +236,28 @@ namespace Berdates.Sample
             int id = Array.IndexOf(args, "-saveRun");
             string phase = probe >= 0 && probe + 1 < args.Length ? args[probe + 1] : null;
             string run = id >= 0 && id + 1 < args.Length ? args[id + 1] : null;
-            var suite = probe >= 0 ? SaveProbe(encounter, phase, run) : WalkRoutes(encounter, capture);
+            var street = encounter.GetComponent<StreetDemo>();
+            IEnumerator CheckScene()
+            {
+                if (probe < 0)
+                {
+                    var walk = WalkStreet(street, capture);
+                    while (walk.MoveNext()) yield return null;
+                    Debug.Log("STREET PASS: stop, companion, rail, ends, facade");
+                }
+                street.SetWalking(false);
+                yield return null;
+                var dialogue = probe >= 0 ? SaveProbe(encounter, phase, run) : WalkRoutes(encounter, capture);
+                while (dialogue.MoveNext()) yield return null;
+            }
+            var suite = CheckScene();
             while (!failed)
             {
                 yield return new WaitForEndOfFrame();
                 try
                 {
                     if (!suite.MoveNext()) break;
+                    renderView?.Invoke();
                 }
                 catch (Exception ex)
                 {

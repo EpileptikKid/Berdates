@@ -9,16 +9,30 @@ namespace Berdates.Unity
     public sealed class Promenade : MonoBehaviour
     {
         private Mesh mesh;
+        private Mesh figure;
+        public Transform Companion { get; private set; }
 
         private void Awake()
         {
-            mesh = new Scenery().Build();
+            mesh = new Scenery(gameObject).Build();
             GetComponent<MeshFilter>().sharedMesh = mesh;
+            var person = new GameObject("Lada");
+            Companion = person.transform;
+            Companion.SetParent(transform, false);
+            Companion.localPosition = new Vector3(-.4f, 0, 12.5f);
+            figure = new Scenery(person).BuildFigure();
+            person.AddComponent<MeshFilter>().sharedMesh = figure;
+            person.AddComponent<MeshRenderer>().sharedMaterial = GetComponent<MeshRenderer>().sharedMaterial;
+            var personCollider = person.AddComponent<CapsuleCollider>();
+            personCollider.height = 1.79f;
+            personCollider.radius = .36f;
+            personCollider.center = Vector3.up * .895f;
         }
 
         private void OnDestroy()
         {
             if (mesh != null) Destroy(mesh);
+            if (figure != null) Destroy(figure);
         }
 
         private sealed class Scenery
@@ -30,28 +44,45 @@ namespace Berdates.Unity
             private const int Ink = 0x32213f;
             private const int Gold = 0xffce78;
             private const int Bark = 0x462441;
+            private readonly GameObject owner;
+
+            public Scenery(GameObject owner) => this.owner = owner;
+
+            private void Solid(float x, float y, float z, float w, float h, float d)
+            {
+                var obstacle = owner.AddComponent<BoxCollider>();
+                obstacle.size = new Vector3(w, h, d);
+                obstacle.center = new Vector3(x, y + h * .5f, z);
+            }
 
             private float Range(float a, float b) => Mathf.Lerp(a, b, (float)random.NextDouble());
 
             public Mesh Build()
             {
-                Quad(new Vector3(-250,-200,150), Vector3.right * 500, Vector3.up * 400, 0, 0);
-                Quad(new Vector3(-20,-.7f,-2), Vector3.right * 200, Vector3.forward * 130, 0, 128);
-                Quad(new Vector3(-8,0,0), Vector3.right * 11, Vector3.forward * 74, 0xb96d69);
-                Box(2.87f,-.9f,35, .36f,1.04f,70, 0x77425a);
-                for (int j = 1; j < 70; j++)
+                // A full sky and a continuous shore keep the walk intact when looking back.
+                Box(0,-100,0,254,200,254,0,0);
+                Quad(new Vector3(-100,-.7f,-100), Vector3.right * 210, Vector3.forward * 205, 0, 128);
+                Quad(new Vector3(-8,0,-60), Vector3.right * 11, Vector3.forward * 134, 0xb96d69);
+                Solid(-2,-.4f,15,12,.4f,60);
+                Solid(-5.3f,0,15,2,4,60);
+                Solid(2.9f,0,15,.22f,1.3f,60);
+                Box(2.87f,-.9f,5, .36f,1.04f,130, 0x77425a);
+                for (int j = -60; j < 70; j++)
                 {
                     Quad(new Vector3(-8,.002f,j), Vector3.right * 10.8f, Vector3.forward * .018f, 0x884766);
+                    for (int tile = 0; tile < 6; tile++)
+                        Quad(new Vector3(-4.4f + (tile + (j & 1)*.5f)*1.25f,.003f,j),
+                            Vector3.right * .012f, Vector3.forward, 0x9c5262);
                     Box(2.84f,.1f,j,.055f,.72f,.055f, Ink);
                 }
-                Box(2.84f,.8f,35,.08f,.07f,70, Bark);
-                Box(2.84f,.4f,35,.04f,.035f,70, Bark);
+                Box(2.84f,.8f,5,.08f,.07f,130, Bark);
+                Box(2.84f,.4f,5,.04f,.035f,130, Bark);
 
-                for (int j = 0; j < 10; j++)
+                for (int j = -6; j < 10; j++)
                 {
                     float z = j * 7 + 3;
                     float height = Range(5, 9);
-                    Box(-7,0,z, 5,height,6.95f, 0x944863);
+                    Box(-7,0,z, 5,height,7, (j & 1) == 0 ? 0x944863 : 0xad5e62);
                     Box(-7,height,z, 5.35f,.38f,7, Ink);
                     Box(-7,.04f,z,5.16f,.42f,7,0x64314e);
                     Box(-7,3.12f,z,5.24f,.13f,7,0x63304c);
@@ -67,22 +98,47 @@ namespace Berdates.Unity
                             Box(-4.39f,row + .99f,z + col,.03f,.065f,.94f, Bark);
                             Box(-4.4f,row-.07f,z + col,.24f,.11f,1.15f, Bark);
                         }
+                    if (j % 2 == 0) Door(z);
                     Tree(-2.6f,z + 1, Range(.83f,1.16f));
-                    if (j % 2 == 1) Lamp(2.39f,z);
+                    if ((j & 1) == 1) Lamp(2.39f,z);
                     if (j % 2 == 0) Bench(1.94f,z + 4);
-                    Quad(new Vector3(-5,.008f,z - 7), new Vector3(7,0,12), Vector3.forward * 1.5f, 0x713b58);
                 }
 
-                for (int j = 0; j < 370; ++j)
+                foreach (float z in new[] { -6f, 40f })
                 {
-                    float x = Range(-3,2.8f);
-                    float z = Range(2,23);
-                    Quad(new Vector3(x,.018f,z), new Vector3(.06f,0,Range(-.05f,.05f)),
-                        Vector3.forward * .07f, j % 2 == 0 ? Gold : 0x8b3852);
+                    Solid(-.8f,0,z,7.6f,1.45f,.82f);
+                    for (int n = 0; n < 4; n++)
+                    {
+                        float x = -3.48f + 1.8f*n;
+                        Box(x,0,z,1.76f,.51f,.77f,0x6c4052);
+                        Box(x,.44f,z,1.8f,.1f,.81f,0xad6666);
+                        for (int i = -3; i <= 3; i++)
+                            Crown(x+i*.22f,.69f,z,Range(.27f,.39f),i%2==0 ? 0x553951 : 0x874056);
+                    }
+                }
+                for (int j = 0; j < 1050; ++j)
+                {
+                    float x = Range(-4.3f,2.8f);
+                    float z = Range(-7,41);
+                    var leaf = new Vector3(x,.013f,z);
+                    var axis = new Vector3(Range(-.08f,.08f),0,Range(-.06f,.06f));
+                    var width = new Vector3(axis.z,0,-axis.x)*.55f;
+                    int tint = j%3 == 0 ? Gold : j%3 == 1 ? 0x8b3852 : 0xe48247;
+                    Triangle(leaf-axis,leaf+width,leaf+axis,tint);
+                    Triangle(leaf-axis,leaf-width,leaf+axis,tint);
                 }
 
                 // Distant shore, skyline, bridge and its reflection.
                 Box(40,-1,78,160,1.3f,11,0x503352);
+                Box(78,-1,0,9,1.3f,161,0x503352);
+                Box(20,-1,-58,128,1.3f,10,0x503352);
+                for (int j = -53; j < 73; j += 3)
+                {
+                    Box(74,0,j,4,Range(3,8),4,0x5a375a);
+                    Crown(70,1,j,Range(2,4.4f),0x533250);
+                    Box(j,0,-53,4,Range(3,7),5,0x5a375a);
+                    Crown(j,1,-49,Range(2,4),0x502349);
+                }
                 for (int i = -24; i < 100; i += 2)
                 {
                     float h = Range(1,5.4f);
@@ -115,19 +171,24 @@ namespace Berdates.Unity
 
                 var leaves = new[] { 0xffb750, 0xf78736, 0xe15231, 0xc7413d, 0x862840 };
                 // Use a second pass so foliage density does not change the street layout.
-                for (int z = 4; z < 45; z += 7)
+                for (int z = -10; z < 45; z += 7)
                 {
-                    for (int i = 0; i < 130; i++)
+                    for (int i = 0; i < 98; i++)
                     {
                         float x = Range(-5.4f, .92f);
                         float y = Range(3.2f,6.1f) + .09f*x;
                         float r = Range(.075f,.57f);
                         int color = leaves[Mathf.Clamp((int)(-x * .77f + Range(.2f,2.5f)),0,4)];
-                        Crown(x,y,z-1.6f + Range(-.7f,.5f),r,color);
+                        Crown(x,y,z-1.6f + Range(-1.3f,1.2f),r,color);
                     }
                 }
 
-                var output = new Mesh { name = "Evening walk", indexFormat = IndexFormat.UInt32 };
+                return Finish("Evening walk");
+            }
+
+            private Mesh Finish(string name)
+            {
+                var output = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
                 output.SetVertices(positions);
                 output.SetColors(colors);
                 output.SetTriangles(indices, 0);
@@ -135,8 +196,17 @@ namespace Berdates.Unity
                 return output;
             }
 
+            // Flat shadows follow the fixed sunset across the pavement.
+            private void Shadow(float x, float z, float width, float length)
+            {
+                Quad(new Vector3(x, .008f, z - width * .5f),
+                    new Vector3(-.47f * length, 0, -length), Vector3.forward * width, 0x713b58);
+            }
+
             private void Tree(float x, float z, float scale)
             {
+                Solid(x,0,z,.39f,3f,.41f);
+                Shadow(x,z,1.1f,4.6f);
                 Box(x,0,z,.36f,5.2f*scale,.38f,Bark);
                 for (int j = 0; j < 20; ++j)
                 {
@@ -151,6 +221,8 @@ namespace Berdates.Unity
 
             private void Lamp(float x, float z)
             {
+                Solid(x,0,z,.22f,3,.22f);
+                Shadow(x,z,.47f,15f);
                 Box(x,0,z,.1f,3.2f,.1f,Ink);
                 Box(x,0,z,.24f,.26f,.24f,Bark);
                 Box(x,3,z,.36f,.59f,.36f,Ink);
@@ -161,6 +233,8 @@ namespace Berdates.Unity
 
             private void Bench(float x, float z)
             {
+                Solid(x+.185f,0,z,.53f,.97f,1.95f);
+                Shadow(x+.36f,z,1.95f,3.8f);
                 for (int i = 0; i < 3; ++i)
                 {
                     Box(x+i*.15f,.4f,z,.13f,.06f,1.95f,0x72384d);
@@ -176,28 +250,134 @@ namespace Berdates.Unity
 
             private void Crown(float x, float y, float z, float r, int tint)
             {
-                Vector3 center = new Vector3(x,y,z);
-                Vector3 edge = center + Vector3.right * r;
-                for (int i = 1; i <= 14; ++i)
+                var middle = new Vector3(x,y,z);
+                var high = middle + new Vector3(.18f,.94f,0)*r;
+                var low = middle - new Vector3(.14f,.86f,0)*r;
+                var edge = middle + Vector3.right*r;
+                for (int i = 1; i <= 9; ++i)
                 {
-                    float angle = i * Mathf.PI / 7;
-                    Vector3 next = center + new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0)
-                        * r * (i == 14 ? 1 : Range(.74f,1.18f));
-                    Triangle(center, edge, next, tint);
+                    float angle = i * (Mathf.PI*2 / 9);
+                    var next = i == 9 ? middle + Vector3.right*r :
+                        middle + new Vector3(Mathf.Cos(angle), Range(-.32f,.32f), Mathf.Sin(angle))*r*Range(.81f,1.13f);
+                    Triangle(high, edge, next, tint);
+                    Triangle(low, next, edge, tint);
                     edge = next;
                 }
             }
 
-            private void Box(float x, float y, float z, float w, float h, float d, int tint)
+            // A temporary silhouette with a sketchbook. The origin is between her feet.
+            public Mesh BuildFigure()
+            {
+                const int hair = 0x4a2536, skin = 0xf3ad83, coat = 0x28606a;
+                const int wool = 0xffae40, cream = 0xffebc1, red = 0xd84836;
+                Oval(0,.012f,0,.43f,.008f,.28f,0x703852);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float x = side*.104f, z = side*.055f;
+                    Oval(x,.033f,z-.045f,.071f,.029f,.143f,cream);
+                    Oval(x,.077f,z-.045f,.068f,.055f,.137f,red);
+                    Oval(x,.125f,z,.061f,.082f,.067f,cream);
+                    Band(new Vector3(x,.16f,z),.071f,.074f,new Vector3(x,.49f,0),.082f,.096f,0x344058);
+                    Band(new Vector3(x,.49f,0),.082f,.096f,new Vector3(.09f*side,.95f,0),.099f,.126f,0x424862);
+                    Oval(x,.167f,z,.079f,.044f,.08f,0x586079);
+                    Oval(.204f*side,1.26f,0,.091f,.104f,.109f,coat);
+                    Band(new Vector3(.26f*side,1.02f,.01f),.076f,.074f,
+                        new Vector3(.21f*side,1.29f,0),.087f,.095f,coat);
+                    Band(new Vector3(.19f*side,.865f,-.135f),.064f,.07f,
+                        new Vector3(.26f*side,1.045f,.01f),.078f,.075f,0x306c73);
+                    Oval(.19f*side,.88f,-.129f,.066f,.049f,.079f,wool);
+                    Oval(.168f*side,.839f,-.156f,.046f,.066f,.061f,skin);
+                }
+                Band(new Vector3(0,.75f,0),.231f,.159f,new Vector3(0,1.32f,0),.194f,.13f,coat);
+                Oval(0,1.296f,0,.238f,.081f,.135f,coat);
+                Oval(0,1.393f,0,.083f,.133f,.081f,skin);
+                Box(0,.733f,-.172f,.335f,.264f,.071f,0x804436);
+                Box(0,.752f,-.175f,.331f,.226f,.079f,cream);
+                Box(0,.738f,-.219f,.342f,.257f,.018f,0xa04b36);
+                Box(-.137f,.738f,-.232f,.012f,.257f,.013f,Ink);
+                Box(.069f,.915f,-.232f,.113f,.043f,.011f,cream);
+                Oval(.095f,1.212f,-.144f,.064f,.221f,.046f,wool);
+                Oval(0,1.372f,0,.179f,.078f,.158f,0xe47630);
+                Oval(-.015f,1.414f,-.02f,.178f,.059f,.163f,wool);
+                Oval(0,1.556f,.054f,.168f,.21f,.138f,hair);
+                Oval(0,1.562f,-.028f,.139f,.157f,.129f,skin);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    Oval(.14f*s,1.526f,-.022f,.042f,.148f,.092f,hair);
+                    Oval(.135f*s,1.475f,-.092f,.013f,.024f,.013f,Gold);
+                    Oval(.055f*s,1.554f,-.146f,.012f,.018f,.008f,Ink);
+                    Oval(.055f*s-.003f,1.56f,-.154f,.004f,.004f,.002f,cream);
+                    Oval(.056f*s,1.588f,-.144f,.025f,.005f,.006f,hair);
+                    Oval(.078f*s,1.525f,-.132f,.023f,.009f,.005f,0xed886d);
+                }
+                Oval(0,1.527f,-.153f,.012f,.014f,.013f,0xe18a68);
+                Oval(0,1.494f,-.144f,.024f,.005f,.006f,0xa54a4e);
+                Oval(-.065f,1.657f,-.115f,.084f,.06f,.048f,hair);
+                Oval(.061f,1.658f,-.112f,.085f,.041f,.047f,hair);
+                Oval(0,1.677f,.005f,.178f,.052f,.166f,0x932d39);
+                Oval(.024f,1.724f,.014f,.194f,.079f,.18f,red);
+                Oval(.024f,1.803f,.015f,.017f,.015f,.017f,0xb23131);
+                return Finish("Lada · street study");
+            }
+
+            private void Oval(float x, float y, float z, float w, float h, float d, int tint)
+            {
+                var last = new Vector3(x,y-h,z);
+                float radius = 0;
+                for (int i = 1; i <= 8; i++)
+                {
+                    float a = i*Mathf.PI/8;
+                    float nextRadius = i == 8 ? 0 : Mathf.Sin(a);
+                    var next = new Vector3(x,y-h*Mathf.Cos(a),z);
+                    Band(last,w*radius,d*radius,next,w*nextRadius,d*nextRadius,tint);
+                    last = next;
+                    radius = nextRadius;
+                }
+            }
+
+            private void Band(Vector3 low, float w, float d, Vector3 high, float topW, float topD, int tint)
+            {
+                var a = low + Vector3.right*w;
+                var b = high + Vector3.right*topW;
+                for (int j = 1; j <= 16; j++)
+                {
+                    float angle = j*Mathf.PI/8;
+                    float x = Mathf.Cos(angle), z = Mathf.Sin(angle);
+                    var c = low + new Vector3(x*w,0,z*d);
+                    var e = high + new Vector3(x*topW,0,z*topD);
+                    if (w > 0) Triangle(a,b,c,tint);
+                    if (topW > 0) Triangle(b,e,c,tint);
+                    a = c;
+                    b = e;
+                }
+            }
+
+            private void Door(float z)
+            {
+                Box(-4.39f,0,z,.09f,2.81f,1.45f,Ink);
+                Box(-4.33f,.06f,z,.04f,2.49f,1.21f,0x593349);
+                Box(-4.30f,.87f,z,.025f,1.42f,1f,0xe88b5d);
+                Box(-4.28f,.8f,z,.03f,1.53f,.05f,Bark);
+                Box(-4.28f,1.85f,z,.03f,.06f,1.1f,Bark);
+                Box(-4.25f,1.08f,z+.49f,.045f,.23f,.035f,Gold);
+                for (int i = -4; i <= 4; i++)
+                {
+                    int cloth = i % 2 == 0 ? 0xc64f46 : 0xffb770;
+                    Quad(new Vector3(-4.48f,3,z+i*.25f),new Vector3(1.22f,-.34f,0),Vector3.forward*.25f,cloth);
+                    Box(-3.26f,2.51f,z+i*.25f+.125f,.04f,.15f,.25f,cloth);
+                }
+            }
+
+            private void Box(float x, float y, float z, float w, float h, float d, int tint, byte alpha = 255)
             {
                 Vector3 p = new Vector3(x-w/2,y,z-d/2);
                 Vector3 right = Vector3.right*w, up = Vector3.up*h, forward = Vector3.forward*d;
-                Quad(p,right,up,tint);
-                Quad(p+forward,right,up,tint);
-                Quad(p,forward,up,tint);
-                Quad(p+right,forward,up,tint);
-                Quad(p+up,right,forward,tint);
-                Quad(p,right,forward,tint);
+                Quad(p,right,up,tint,alpha);
+                Quad(p+forward,right,up,tint,alpha);
+                Quad(p,forward,up,tint,alpha);
+                Quad(p+right,forward,up,tint,alpha);
+                Quad(p+up,right,forward,tint,alpha);
+                Quad(p,right,forward,tint,alpha);
             }
 
             private void Quad(Vector3 a, Vector3 u, Vector3 v, int tint, byte alpha = 255)
