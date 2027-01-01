@@ -14,7 +14,9 @@
 
 У [BD-011](https://github.com/EpileptikKid/Berdates/issues/11) діалог можна [зберегти та відновити після перезапуску](../../README.md#як-перевірити-збереження) на запитанні, реакції й повідомленні.
 
-У [BD-012](https://github.com/EpileptikKid/Berdates/issues/12) [тести без графіки](../../README.md#як-перевірити-дві-гілки) охоплюють чотири стани знань. Дві гілки проходять з одного збереження в обох порядках. Далі в [BD-013](https://github.com/EpileptikKid/Berdates/issues/13) підготуємо незалежний плейтест.
+У [BD-012](https://github.com/EpileptikKid/Berdates/issues/12) [тести без графіки](../../README.md#як-перевірити-дві-гілки) охоплюють чотири стани знань. Дві гілки проходять з одного збереження в обох порядках.
+
+У [BD-013](https://github.com/EpileptikKid/Berdates/issues/13) підготовлено [сценарій закритого плейтесту](../07-Testing/Playtest/Observer.md), інструкцію й порожній бланк. Проходження повного маршруту заплановано в [BD-038](#BD-038) після підготовки збірки Т2. Далі в [BD-014](https://github.com/EpileptikKid/Berdates/issues/14) звіримо результати Т1 і витрати часу.
 
 **[Задачі в GitHub](https://github.com/EpileptikKid/Berdates/issues) · [Етапи Т0–Т5](https://github.com/EpileptikKid/Berdates/milestones) · [Цикл 02](https://github.com/EpileptikKid/Berdates/issues?q=is%3Aissue%20label%3Acycle-02%20sort%3Acreated-asc)**
 
