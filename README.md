@@ -1,10 +1,14 @@
 # Berdates
 
+[Беклог](Documentation/05-Backlog/Product-Backlog.md) · [План розробки](Documentation/04-Production/Production-Roadmap.md) · [Перевірки GitHub Actions](https://github.com/EpileptikKid/Berdates/actions/workflows/sample.yml)
+
 Україномовна гра про знайомства у Бердичеві. У першій сцені **«Перша зустріч»** Лада питає Ярину про вечір на березі. Можна розповісти про захід сонця або перевести розмову на малюнок. Після кожного вибору є окрема реакція й повідомлення.
 
 Зараз доступна коротка перевірка діалогу на тлі стилізованої 3D-набережної. Камера нерухома. Події до розмови поки задані сценарієм. Вільна прогулянка, пам’ять стосунків і збереження належать до наступних задач.
 
 ## Як зіграти
+
+У репозиторії зберігається вихідний код. Щоб запустити сцену з GitHub, [відкрий каталог `Game` в Unity Hub](#як-зібрати-з-вихідного-коду). Готові збірки та кеші Unity виключено з Git.
 
 У зібраній версії для Windows x64 відкрий `Builds\Windows\Berdates.exe`. Залиш поруч із ним файли та каталоги збірки. Якщо маєш ZIP, розпакуй його повністю. Для запуску гри Unity не потрібна.
 
@@ -15,6 +19,11 @@
 | Вийти зі збірки | `Esc` |
 
 ## Як зібрати з вихідного коду
+
+```powershell
+git clone https://github.com/EpileptikKid/Berdates.git
+Set-Location Berdates
+```
 
 На Windows потрібні Git у PATH, .NET SDK 11 та Unity **6000.7.1f1** із підтримкою Windows x64 Mono. Перший імпорт потребує мережі для отримання [Ink](https://github.com/inkle/ink-unity-integration/tree/73cc147969899710843f473fdb06cea0e4d50fed). Пакети зафіксовані у [manifest.json](Game/Packages/manifest.json) та [packages-lock.json](Game/Packages/packages-lock.json).
 
