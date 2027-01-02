@@ -160,6 +160,7 @@ function Invoke-BerdatesStep([string]$task) {
             "MissedCompanionReturnsWithinReach","CrowdReusesWalkersAndKeepsClearOfWaitingPlayer",
             "GreetingRequiresProximityViewAndClearSight","PausedStreetAndGreetingConsumeOneKeyPressAtATime",
             "KeyboardIntroductionReturnsControlAndKeepsOneContact",
+            "StartupShowsOnlyStreetAndRestoresItAfterPhoneAndPause",
             "PhoneReturnsFocusAndPreservesReadingPosition","PhoneAcceptsMouseClicksOnBothReplies",
             "PausedPreviewKeepsReplyAndRestoresFocus",
             "SpeedIsIndependentOfDiagonalInputPitchAndBobbing","StreetMouseKeyboardAndDialogueKeepSeparateControls")) {

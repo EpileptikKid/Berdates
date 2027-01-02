@@ -185,6 +185,65 @@ namespace Berdates.Tests
     // Isolate the keyboard from the editor window and any physical devices, including in batch mode.
     public sealed class WalkInputTests : InputTestFixture
     {
+        [UnityTest]
+        public IEnumerator StartupShowsOnlyStreetAndRestoresItAfterPhoneAndPause()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            var root = street.GetComponent<UIDocument>().rootVisualElement;
+            var keys = InputSystem.AddDevice<Keyboard>();
+            float rate = Time.timeScale;
+
+            IEnumerator Tap(Key key)
+            {
+                InputSystem.QueueStateEvent(keys, new KeyboardState(key));
+                yield return null;
+                InputSystem.QueueStateEvent(keys, new KeyboardState());
+                yield return null;
+            }
+
+            void Check(bool phone = false, bool paused = false)
+            {
+                void Visible(string name, bool expected)
+                {
+                    var element = root.Q(name);
+                    Assert.That(element, Is.Not.Null, name);
+                    Assert.That(element.resolvedStyle.display,
+                        Is.EqualTo(expected ? DisplayStyle.Flex : DisplayStyle.None), name);
+                }
+                Visible("street", !phone && !paused);
+                Visible("dialogue", false);
+                Visible("greeting", false);
+                Visible("phone-layer", phone);
+                Visible("pause", paused);
+                Assert.That(street.Walking, Is.EqualTo(!phone && !paused));
+                Assert.That(Time.timeScale, Is.EqualTo(paused ? 0f : rate));
+            }
+
+            try
+            {
+                Check();
+                yield return Tap(Key.Escape);
+                Check(paused: true);
+                yield return Tap(Key.Escape);
+                Check();
+                yield return Tap(Key.P);
+                Check(phone: true);
+                yield return Tap(Key.Escape);
+                Check(phone: true, paused: true);
+                yield return Tap(Key.Escape);
+                Check(phone: true);
+                yield return Tap(Key.P);
+                Check();
+            }
+            finally
+            {
+                Time.timeScale = rate;
+                InputSystem.RemoveDevice(keys);
+            }
+        }
+
         // Go through Input System and panel picking. Submitting a button directly skips both.
         [UnityTest]
         public IEnumerator PhoneAcceptsMouseClicksOnBothReplies()

@@ -28,12 +28,10 @@ namespace Berdates.Unity
             "Я думала, що запам’ятаю Бердичів за вежами. А тепер заплющую очі й бачу, як у будинку навпроти вмикають світло. Спочатку на кухні, потім у коридорі.\n\n" +
             "Хтось ставить на плиту чайник. У шибці відбивається рожеве небо, і на мить пішохідний міст простягається через усю кухню.";
 
-        public PhoneView(VisualElement root, Camera camera, Material material, Texture2D panorama,
-            StyleSheet style, Action close)
+        public PhoneView(VisualElement root, Camera camera, Material material, Texture2D panorama, Action close)
         {
             model = new PhoneModel(camera, material);
             layer = Row(root, "phone-layer");
-            layer.styleSheets.Add(style);
             glass = Row(layer, "phone-screen");
             glass.style.width = PhoneModel.Width;
             glass.style.height = PhoneModel.Height;
