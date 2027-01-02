@@ -112,9 +112,10 @@ function Invoke-BerdatesStep([string]$task) {
             !(Select-String -LiteralPath $log -SimpleMatch "CONTACT PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "QA-03 PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "QA-04 PASS") -or
+            !(Select-String -LiteralPath $log -SimpleMatch "QA-05 PASS") -or
             !(Select-String -LiteralPath $log -Pattern '^PHONE PASS: .*photo, scroll, pointer reply, return') -or
             !(Select-String -LiteralPath $log -SimpleMatch "SAMPLE PASS")) {
-            throw "Missing bank, street, crowd, greeting, introduction, contact, QA-03, QA-04, phone or dialogue result. Check the current build and $log"
+            throw "Missing bank, street, crowd, greeting, introduction, contact, QA-03, QA-04, QA-05, phone or dialogue result. Check the current build and $log"
         }
         if ($task -ne "Player") {
             if (!(Select-String -LiteralPath $log -SimpleMatch "SHADOW FRAME PASS")) {
@@ -179,6 +180,7 @@ function Invoke-BerdatesStep([string]$task) {
             "KeyboardIntroductionReturnsControlAndKeepsOneContact",
             "StartupShowsOnlyStreetAndRestoresItAfterPhoneAndPause",
             "StreetClockIgnoresReadingPauseAndPreview",
+            "F4UsesTheRealWalkAfterPresetsAndLoading",
             "PhoneReturnsFocusAndPreservesReadingPosition","PhoneAcceptsMouseClicksOnBothReplies",
             "SunsetTipSurvivesReopeningAndKeepsJournalSeparate",
             "PausedPreviewKeepsReplyAndRestoresFocus",

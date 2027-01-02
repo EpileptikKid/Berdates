@@ -90,7 +90,7 @@ namespace Berdates.Tests
             Assert.Fail($"Could not reach {x}, {z} through the crowd from {walker.Position}");
         }
 
-        private static void ReachWillow(StreetDemo street)
+        internal static void ReachWillow(StreetDemo street)
         {
             WalkThroughCrowd(street,.34f,1.6f);
             WalkThroughCrowd(street,.34f,28);
@@ -323,7 +323,7 @@ namespace Berdates.Tests
             var view = UnityEngine.Object.FindAnyObjectByType<Encounter>();
             view.GetComponent<StreetDemo>().SetWalking(false);
             yield return null;
-            yield return SampleCheck.WalkRoutes(view, null);
+            yield return SampleCheck.WalkRoutes(view);
         }
     }
 
@@ -919,6 +919,7 @@ namespace Berdates.Tests
             try
             {
                 street.SetWalking(false);
+                street.GetComponent<Encounter>().PreviewWalk(Encounter.Walk.Sunset);
                 yield return null;
                 var choice = root.Q<Button>("ask_sketch");
                 choice.Focus();
@@ -989,6 +990,69 @@ namespace Berdates.Tests
             {
                 InputSystem.RemoveDevice(mouse);
                 InputSystem.RemoveDevice(keyboard);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator F4UsesTheRealWalkAfterPresetsAndLoading()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            var view = street.GetComponent<Encounter>();
+            var screen = view.GetComponent<UIDocument>().rootVisualElement;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var run = System.Guid.NewGuid();
+            view.UseTemporarySlot(run);
+            IEnumerator Tap(Key key)
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+            }
+
+            try
+            {
+                yield return Tap(Key.F4);
+                Assert.That(screen.Query<Button>(className: "answer").ToList().Count, Is.EqualTo(1));
+                yield return Tap(Key.F3);
+                Assert.That(view.SunsetId, Is.EqualTo("bank.sunset.day1"));
+                yield return Tap(Key.F4);
+                Assert.That(street.VisitedBank, Is.False);
+                yield return Tap(Key.F4);
+                Assert.That(screen.Q<Button>("share_sunset"), Is.Null);
+                yield return Tap(Key.F4);
+
+                street.ReadDevices = false;
+                ScreenTests.ReachWillow(street);
+                street.Walker.Move(Vector2.zero, new Vector2(12, 4), false, 0);
+                for (int i = 0; i < 5; ++i) street.SkipToNextLight();
+                yield return new UnityEngine.WaitForSeconds(1);
+                Assert.That(street.SunsetId, Is.EqualTo("bank.sunset.day2"));
+                street.ReadDevices = true;
+                yield return Tap(Key.F4);
+                Assert.That(view.SunsetId, Is.EqualTo(street.SunsetId));
+                yield return Tap(Key.F5);
+                yield return Tap(Key.F1);
+                Assert.That(view.SunsetId, Is.Null);
+                yield return Tap(Key.F9);
+                Assert.That(view.SunsetId, Is.EqualTo("bank.sunset.day2"));
+                yield return Tap(Key.Digit1);
+                Assert.That(view.ToldCompanion);
+                yield return Tap(Key.F4);
+                yield return Tap(Key.F4);
+                Assert.That(view.SunsetId, Is.EqualTo("bank.sunset.day2"));
+                Assert.That(view.ToldCompanion, Is.False);
+                Assert.That(screen.Q<Button>("share_sunset"), Is.Not.Null);
+                Assert.That(street.Contacts, Is.Empty);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                var folder = System.IO.Path.Combine(UnityEngine.Application.temporaryCachePath,
+                    "BerdatesTests", run.ToString("N"));
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
             }
         }
 

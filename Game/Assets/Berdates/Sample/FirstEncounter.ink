@@ -7,7 +7,7 @@ VAR told_companion = false
 === evening ===
 Ярино, пам’ятаєш ту лавку під вербою? Я ж казала, що звідти найкраще видно, як сідає сонце. Ти встигла? # id:bank.question # speaker:Лада
 * {saw_sunset} [Так. Я ще хвилин десять сиділа, поки з води не зникла остання смужка світла. # id:share_sunset] -> sunset
-* {visited_bank && not saw_sunset} [Я була там в обід. На спинці лавки хтось вирізав крихітний човник. Бачила? # id:mention_visit] -> visit
+* {visited_bank && not saw_sunset} [Я там була. На спинці лавки хтось вирізав крихітний човник. Бачила? # id:mention_visit] -> visit
 * [А чому ти обрала саме ту лавку? Що ти звідти малюєш? # id:ask_sketch] -> sketch
 
 === sunset ===
