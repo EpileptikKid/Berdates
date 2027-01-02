@@ -76,6 +76,61 @@ namespace Berdates.Tests
             yield return SampleCheck.CheckBankRoutes(street, null);
         }
 
+        private static void WalkThroughCrowd(StreetDemo street, float x, float z)
+        {
+            var walker = street.Walker;
+            const float dt = 1f/30;
+            for (int tick = 0; tick < 600; ++tick)
+            {
+                var delta = new Vector2(x-walker.Position.x,z-walker.Position.z);
+                if (delta.sqrMagnitude < .0001f) return;
+                walker.Move(delta / (FirstPersonWalk.WalkSpeed*dt),Vector2.zero,false,dt);
+                street.Crowd.Advance(dt,walker.Position);
+            }
+            Assert.Fail($"Could not reach {x}, {z} through the crowd from {walker.Position}");
+        }
+
+        private static void ReachWillow(StreetDemo street)
+        {
+            WalkThroughCrowd(street,.34f,1.6f);
+            WalkThroughCrowd(street,.34f,28);
+            WalkThroughCrowd(street,9.35f,28);
+            WalkThroughCrowd(street,9.35f,31);
+            Assert.That(street.CurrentPlace, Is.EqualTo(Promenade.Place.Lookout));
+        }
+
+        [UnityTest]
+        public IEnumerator StillCameraSeesSunsetAsTimePasses()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            street.ReadDevices = false;
+            ReachWillow(street);
+            street.Walker.Move(Vector2.zero, new Vector2(12, 4), false, 0);
+            yield return null;
+            Assert.That(street.VisitedBank);
+            street.AdvanceClock(13); // About 19:56, before the evening arc.
+            street.SetWalking(false);
+            yield return new UnityEngine.WaitForSeconds(1);
+            Assert.That(street.SunsetId, Is.Null, "T1 preview leaked into the walk");
+            street.SetWalking(true);
+            street.ReadDevices = true;
+            yield return new UnityEngine.WaitForSeconds(3);
+            street.ReadDevices = false;
+            Assert.That(street.SunsetId, Is.EqualTo("bank.sunset.day1"));
+            Assert.That(street.Contacts, Is.Empty);
+            street.SkipToNextLight(); // Same sunset, 20:48.
+            yield return new UnityEngine.WaitForSeconds(1);
+            Assert.That(street.SunsetCount, Is.EqualTo(1));
+            street.SkipToNextLight(); // 23:00
+            street.AdvanceClock(200); // 05:40, low morning sun.
+            street.Walker.Move(Vector2.zero, new Vector2(-37, 0), false, 0);
+            yield return new UnityEngine.WaitForSeconds(1);
+            Assert.That(street.SunsetCount, Is.EqualTo(1), "Sunrise was recorded as a sunset");
+            Assert.That(street.SunsetId, Is.EqualTo("bank.sunset.day1"));
+        }
+
         [UnityTest]
         public IEnumerator WalkThroughMovingCrowdToWillowAndBack()
         {
@@ -83,32 +138,15 @@ namespace Berdates.Tests
             yield return null;
             var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
             street.ReadDevices = false;
-            var walker = street.Walker;
-            const float dt = 1f/30;
-            void WalkTo(float x, float z)
-            {
-                for (int tick = 0; tick < 600; ++tick)
-                {
-                    var delta = new Vector2(x-walker.Position.x,z-walker.Position.z);
-                    if (delta.sqrMagnitude < .0001f) return;
-                    walker.Move(delta / (FirstPersonWalk.WalkSpeed*dt),Vector2.zero,false,dt);
-                    street.Crowd.Advance(dt,walker.Position);
-                }
-                Assert.Fail($"Could not reach {x}, {z} through the crowd from {walker.Position}");
-            }
-            WalkTo(.34f,1.6f);
-            WalkTo(.34f,28);
-            WalkTo(9.35f,28);
-            WalkTo(9.35f,31);
-            Assert.That(street.CurrentPlace, Is.EqualTo(Promenade.Place.Lookout));
+            ReachWillow(street);
             street.SetPhone(true);
             yield return null;
             street.SetPhone(false);
             Assert.That(street.Walking, Is.True);
             Assert.That(street.CurrentPlace, Is.EqualTo(Promenade.Place.Lookout));
-            WalkTo(9.35f,28);
-            WalkTo(.34f,28);
-            WalkTo(.34f,1.6f);
+            WalkThroughCrowd(street,9.35f,28);
+            WalkThroughCrowd(street,.34f,28);
+            WalkThroughCrowd(street,.34f,1.6f);
             Assert.That(street.CurrentPlace, Is.EqualTo(Promenade.Place.Street));
             Assert.That(street.Contacts, Is.Empty);
         }

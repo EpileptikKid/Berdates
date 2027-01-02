@@ -139,7 +139,9 @@ namespace Berdates.Unity
 
             private void Willow(float x, float z)
             {
-                Solid(x,0,z,1.62f,2.7f,1.62f);
+                // Keep the wide planter at ground level so it does not hide the view beside the trunk.
+                Solid(x,0,z,1.62f,.48f,1.62f);
+                Solid(x+.1f,.48f,z,.72f,2.22f,.72f);
                 Box(x,0,z,1.6f,.4f,1.6f,0x673c4d);
                 Box(x,.35f,z,1.68f,.1f,1.68f,0xd18965);
                 Box(x,.45f,z,1.5f,.03f,1.5f,0x5a3648);

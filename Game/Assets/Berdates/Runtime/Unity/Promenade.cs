@@ -16,6 +16,8 @@ namespace Berdates.Unity
         private static readonly int Light = Shader.PropertyToID("_LightMix");
         public StreetCrowd Crowd { get; private set; }
         public Transform Companion => Crowd.Companion;
+        internal Vector3 SunDirection { get; private set; }
+        internal bool IsSunset { get; private set; }
 
         private void Awake()
         {
@@ -42,6 +44,9 @@ namespace Berdates.Unity
             float horizontal = Mathf.Cos(elevation);
             var direction = new Vector3(horizontal * Mathf.Sin(bearing),
                 Mathf.Sin(elevation), horizontal * Mathf.Cos(bearing));
+            SunDirection = direction;
+            // Use the visible evening arc, excluding the matching elevation at dawn.
+            IsSunset = hours > 0 && elevation >= 3 * Mathf.Deg2Rad && elevation <= 18 * Mathf.Deg2Rad;
             lightCycle.SetVector(Sun, direction);
             // The sky points towards the sun. The light travels in the opposite direction.
             sunlight.transform.rotation = Quaternion.LookRotation(-direction);

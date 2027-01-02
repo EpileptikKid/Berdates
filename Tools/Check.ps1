@@ -101,7 +101,8 @@ function Invoke-BerdatesStep([string]$task) {
         if ($task -ne "Player") { $arguments += "-sampleFrames" }
         if ($task -eq "FramesHD") { $arguments += "-sampleFullHD" }
         Invoke-BerdatesProcess $player $arguments $log
-        if (!(Select-String -LiteralPath $log -SimpleMatch "SHADOW PASS") -or
+        if (!(Select-String -LiteralPath $log -SimpleMatch "OBSERVATION PASS") -or
+            !(Select-String -LiteralPath $log -SimpleMatch "SHADOW PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "PACE PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "BANK PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "STREET PASS") -or
@@ -122,6 +123,7 @@ function Invoke-BerdatesStep([string]$task) {
             $folder = if ($task -eq "FramesHD") { Join-Path $logs "FullHD" } else { $logs }
             $required = @("StreetClock", "MeetingPoint", "BankTurn", "Willow", "Horizon",
                 "SunsetBank", "Night", "Daylight", "PhoneSunset", "PhoneDaylight",
+                "SunsetBlocked", "SunsetAway",
                 "WillowSunset", "WillowNight", "WillowDay",
                 "PasserFeet", "LadaFeet",
                 "Street", "NearLada", "River", "Return", "Oncoming", "Missed", "SecondPass",
@@ -170,6 +172,7 @@ function Invoke-BerdatesStep([string]$task) {
         foreach ($case in @("StreetStopsAtLadaRailPlantersAndFacade","StreetFurnitureBlocksMovement",
             "ClockDoesNotRequireBankAndWillowHasAReturnPath","BankRailsBenchAndWillowBlockRunning",
             "WalkThroughMovingCrowdToWillowAndBack",
+            "StillCameraSeesSunsetAsTimePasses",
             "MissedCompanionReturnsWithinReach","CrowdReusesWalkersAndKeepsClearOfWaitingPlayer",
             "PedestriansCastShadowsWithoutGroundDiscs",
             "GreetingRequiresProximityViewAndClearSight","PausedStreetAndGreetingConsumeOneKeyPressAtATime",

@@ -55,6 +55,8 @@ namespace Berdates.Sample
             yield return null;
             if (street.CurrentPlace != Promenade.Place.Meeting || label.text != "Під годинником")
                 throw new InvalidOperationException("Missing independent meeting point");
+            if (street.VisitedBank || street.SunsetCount != 0)
+                throw new InvalidOperationException("The clock route must not grant a visit");
             capture?.Invoke("MeetingPoint");
             Look(20,-50);
             Walk(lane,34.65f);
@@ -75,6 +77,17 @@ namespace Berdates.Sample
             var shadows = CheckShadows(street, capture);
             while (shadows.MoveNext()) yield return null;
             Look(-54,4);
+            Walk(4.32f,28,true);
+            Look(25,10);
+            street.SkipToNextLight(); // 20:48 behind the trunk
+            float until = Time.time + 1;
+            while (Time.time < until) yield return null;
+            if (!street.VisitedBank || street.SunsetId != null)
+                throw new InvalidOperationException("The willow should block the sunset");
+            capture?.Invoke("SunsetBlocked");
+            Look(-25,-10);
+            street.SkipToNextLight(); // 23:00
+            street.SkipToNextLight(); // 14:00
             Walk(9.35f,28,true);
             Walk(9.35f,30.95f,true);
             Walk(7.05f,30.95f,true);
@@ -86,7 +99,16 @@ namespace Berdates.Sample
             var camera = Camera.main;
             if (Physics.Raycast(camera.transform.position,camera.transform.forward,30))
                 throw new InvalidOperationException("Obstructed view from the bank");
+            until = Time.time + 1;
+            while (Time.time < until) yield return null;
+            if (!street.VisitedBank || street.SunsetId != null)
+                throw new InvalidOperationException("Daytime must grant only a visit");
+            street.SkipToNextLight(); // 19:30
+            yield return null;
+            yield return null;
             capture?.Invoke("Horizon");
+            var observation = CheckObservation(street, capture);
+            while (observation.MoveNext()) yield return null;
             var pace = CheckPace(street, capture);
             while (pace.MoveNext()) yield return null;
             Look(-12,0);
@@ -143,6 +165,8 @@ namespace Berdates.Sample
             Walk(start.x,start.z);
             if (street.CurrentPlace != Promenade.Place.Street || street.Contacts.Count != 0)
                 throw new InvalidOperationException("Unexpected change on return from the bank");
+            if (!street.VisitedBank || street.SunsetCount != 1)
+                throw new InvalidOperationException("Lost or repeated sunset on return");
             Debug.Log("BANK PASS: direct clock route, bank, willow, horizon, walk back");
         }
 
@@ -186,12 +210,45 @@ namespace Berdates.Sample
                 throw new InvalidOperationException("Reading or pause moved the clock or changed pace");
         }
 
+        private static IEnumerator CheckObservation(StreetDemo street, Action<string> capture)
+        {
+            void Turn() => street.Walker.Move(Vector2.zero, new Vector2(180, 0), false, 0);
+            Turn();
+            street.SkipToNextLight();
+            float until = Time.time + 1;
+            while (Time.time < until) yield return null;
+            if (street.SunsetId != null) throw new InvalidOperationException("Facing away counted as watching");
+            capture?.Invoke("SunsetAway");
+
+            Turn();
+            street.SetPhone(true);
+            until = Time.time + 1;
+            while (Time.time < until) yield return null;
+            if (!street.PhoneOpen || street.SunsetId != null)
+                throw new InvalidOperationException("Looking at the phone counted as watching");
+            street.SetPhone(false);
+            until = Time.time + 1;
+            while (Time.time < until) yield return null;
+            string id = street.SunsetId;
+            long day = 1 + street.WorldSeconds / 86400;
+            if (id != $"bank.sunset.day{day}" || street.SunsetCount != 1)
+                throw new InvalidOperationException("Missing sunset while standing still: " + id);
+            Turn();
+            yield return null;
+            Turn();
+            until = Time.time + 1;
+            while (Time.time < until) yield return null;
+            if (street.SunsetCount != 1 || street.SunsetId != id)
+                throw new InvalidOperationException("Repeated gaze duplicated the experience");
+            Debug.Log($"OBSERVATION PASS: direct route, blocked view, day, facing away, phone, idle gaze, repeat, {id}");
+        }
+
         private static IEnumerator CheckPace(StreetDemo street, Action<string> capture)
         {
             var root = street.GetComponent<UIDocument>().rootVisualElement;
             foreach (var (name, time) in new[] { ("SunsetBank","20:48"), ("Night","23:00"), ("Daylight","14:00") })
             {
-                street.SkipToNextLight();
+                if (name != "SunsetBank") street.SkipToNextLight();
                 yield return null;
                 yield return null;
                 if (!root.Q<Label>("street-time").text.EndsWith(time))
