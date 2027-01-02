@@ -17,6 +17,8 @@ namespace Berdates.Sample
             var start = walker.Position;
             var label = street.GetComponent<UIDocument>().rootVisualElement.Q<Label>("street-name");
             const float lane = .34f, dt = 1f / 60f;
+            int ticks = 0;
+            bool timing = false;
             void Walk(float x, float z, bool allowBank = false)
             {
                 for (int tick = 0; tick < 1200; ++tick)
@@ -29,6 +31,11 @@ namespace Berdates.Sample
                     var delta = new Vector2(x-point.x,z-point.z);
                     if (delta.sqrMagnitude < .0001f) return;
                     walker.Move(delta / (FirstPersonWalk.WalkSpeed*dt),Vector2.zero,false,dt);
+                    if (timing)
+                    {
+                        ++ticks;
+                        street.AdvanceClock(1d / 60);
+                    }
                 }
                 throw new InvalidOperationException($"Blocked going to {x}, {z} at {walker.Position}");
             }
@@ -78,7 +85,55 @@ namespace Berdates.Sample
             if (Physics.Raycast(camera.transform.position,camera.transform.forward,30))
                 throw new InvalidOperationException("Obstructed view from the bank");
             capture?.Invoke("Horizon");
+            var pace = CheckPace(street, capture);
+            while (pace.MoveNext()) yield return null;
             Look(-12,0);
+
+            // Same route, departure and voluntary stop. Keep the return walk outside the trial.
+            int firstTicks = 0;
+            foreach (int minutes in new[] { 12, 24 })
+            {
+                if (minutes == 24)
+                {
+                    street.TogglePace();
+                    for (int i = 0; i < 4; ++i) street.SkipToNextLight();
+                }
+                long departure = street.WorldSeconds;
+                if (departure % 86400 != 70200 || street.MinutesPerDay != minutes)
+                    throw new InvalidOperationException("P2: wrong departure or pace");
+                street.AdvanceClock(5);
+                street.SetPhone(true);
+                yield return null;
+                CheckFrozen(street);
+                street.SetPhone(false);
+                yield return null;
+                street.SetPaused(true);
+                yield return null;
+                CheckFrozen(street);
+                street.SetPaused(false);
+                yield return null;
+                ticks = 0;
+                timing = true;
+                Walk(9.35f,30.95f,true);
+                Walk(9.35f,28,true);
+                Walk(lane,28,true);
+                Walk(lane,34.65f);
+                Walk(-2.35f,34.65f);
+                timing = false;
+                long elapsed = street.WorldSeconds - departure;
+                if (minutes == 12) firstTicks = ticks;
+                if (street.CurrentPlace != Promenade.Place.Meeting || ticks != firstTicks ||
+                    elapsed != (ticks + 5 * 60) * (24 / minutes))
+                    throw new InvalidOperationException($"P2: {ticks} steps, {elapsed} seconds at {minutes} min/day");
+                Debug.Log($"P2 route: {minutes} min/day, {ticks} ticks at 60 Hz, stop 5s, read 30s, pause 30s, elapsed {elapsed}s");
+                Walk(lane,34.65f);
+                Walk(lane,28);
+                Walk(9.35f,28,true);
+                Walk(9.35f,30.95f,true);
+                Walk(7.05f,30.95f,true);
+            }
+            street.TogglePace();
+            Debug.Log("PACE PASS: same route from the willow to the clock, 12 and 24 min/day");
             Walk(9.35f,30.95f,true);
             Walk(9.35f,28,true);
             Walk(lane,28,true);
@@ -87,6 +142,41 @@ namespace Berdates.Sample
             if (street.CurrentPlace != Promenade.Place.Street || street.Contacts.Count != 0)
                 throw new InvalidOperationException("Unexpected change on return from the bank");
             Debug.Log("BANK PASS: direct clock route, bank, willow, horizon, walk back");
+        }
+
+        private static void CheckFrozen(StreetDemo street)
+        {
+            long deadline = street.WorldSeconds + 60;
+            int pace = street.MinutesPerDay;
+            street.AdvanceClock(30);
+            street.SkipToNextLight();
+            street.TogglePace();
+            if (street.Walking || deadline - street.WorldSeconds != 60 || street.MinutesPerDay != pace)
+                throw new InvalidOperationException("Reading or pause moved the clock or changed pace");
+        }
+
+        private static IEnumerator CheckPace(StreetDemo street, Action<string> capture)
+        {
+            var root = street.GetComponent<UIDocument>().rootVisualElement;
+            foreach (var (name, time) in new[] { ("SunsetBank","20:48"), ("Night","23:00"), ("Daylight","14:00") })
+            {
+                street.SkipToNextLight();
+                yield return null;
+                yield return null;
+                if (!root.Q<Label>("street-time").text.EndsWith(time))
+                    throw new InvalidOperationException("Incorrect street time at " + name);
+                capture?.Invoke(name);
+                if (name == "Night") continue;
+                street.SetPhone(true);
+                float until = Time.unscaledTime + .4f;
+                while (Time.unscaledTime < until) yield return null;
+                if (!street.PhoneOpen || root.Q<Label>(className: "phone-time").text != time)
+                    throw new InvalidOperationException("Incorrect phone time at " + name);
+                capture?.Invoke(name == "SunsetBank" ? "PhoneSunset" : "PhoneDaylight");
+                street.SetPhone(false);
+                yield return null;
+            }
+            street.SkipToNextLight();
         }
 
         public static IEnumerator WalkStreet(StreetDemo street, Action<string> capture)
@@ -242,6 +332,7 @@ namespace Berdates.Sample
             if (!street.InMeeting || street.StartConversation() || root.Q("greeting").resolvedStyle.display != DisplayStyle.Flex)
                 throw new InvalidOperationException("Greeting not active or repeated");
             capture?.Invoke("Greeting");
+            CheckFrozen(street);
             street.SetPaused(true);
             yield return null;
             street.SetPaused(false);
@@ -259,6 +350,7 @@ namespace Berdates.Sample
             if (root.Q<Button>("ask_map") == null || speaker.text != "Дівчина з альбомом")
                 throw new InvalidOperationException("Expected both questions before learning her name");
             capture?.Invoke("IntroChoice");
+            CheckFrozen(street);
             Submit(root.Q<Button>("ask_detour"));
             yield return null;
             if (!line.text.Contains("п’ять вікон"))
@@ -403,6 +495,7 @@ namespace Berdates.Sample
                 !text.Contains("захід сонця") || tip.resolvedStyle.whiteSpace != WhiteSpace.Normal)
                 throw new InvalidOperationException("Missing sunset recommendation");
             capture?.Invoke("Chat");
+            CheckFrozen(street);
             ClickPhone(font);
             yield return null;
             yield return null;
@@ -693,6 +786,7 @@ namespace Berdates.Sample
                 }
                 street.SetWalking(false);
                 yield return null;
+                CheckFrozen(street);
                 var dialogue = probe >= 0 ? SaveProbe(encounter, phase, run) : WalkRoutes(encounter, capture);
                 while (dialogue.MoveNext()) yield return null;
             }

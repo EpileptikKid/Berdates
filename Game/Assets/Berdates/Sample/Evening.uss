@@ -17,13 +17,21 @@
 }
 #street-title {
     align-self: flex-start;
+    background-color: rgba(30,22,45,.78);
+    border-top-right-radius: 9px;
+    border-bottom-right-radius: 9px;
     border-left-width: 3px;
     border-left-color: rgb(255,199,115);
-    padding: 0 12px;
+    padding: 7px 13px;
     font-size: 12px;
     letter-spacing: 2px;
     -unity-font-style: bold;
     text-shadow: 0 1px 5px rgba(41,20,54,.95);
+}
+#street-pace {
+    font-size: 13px;
+    letter-spacing: 0;
+    color: rgb(255,206,129);
 }
 #street-name {
     font-size: 25px;

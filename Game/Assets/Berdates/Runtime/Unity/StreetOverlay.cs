@@ -16,6 +16,8 @@ namespace Berdates.Unity
         private readonly VisualElement pause;
         private readonly Button resume;
         private readonly Label speaker;
+        private readonly Label time;
+        public void SetTime(string value) => time.text = "НАБЕРЕЖНА    /    " + value;
         private readonly Label line;
         private readonly VisualElement actions;
         private readonly Action<DialogueFrame, string> step;
@@ -51,7 +53,7 @@ namespace Berdates.Unity
             caption.AddToClassList("caption");
             speaker = Text(caption, "", "speaker");
             speaker.name = "intro-speaker";
-            Text(caption, "НАБЕРЕЖНА    /    20:48", "eyebrow");
+            time = Text(caption, "", "eyebrow");
             line = Text(card, "", "greeting-line");
             line.name = "intro-line";
             actions = Row(card, "intro-actions");

@@ -21,6 +21,37 @@ namespace Berdates.Unity
             return p.x >= 6.5f && p.z >= 27.5f ? Place.Lookout : Place.Bank;
         }
 
+        private static readonly Vector3 ClockCentre = new Vector3(-2.82f,3.34f,ClockZ);
+        private static readonly Vector3 ClockFront = new Vector3(.5f,0,-.866f);
+        private readonly Transform[] hands = new Transform[4];
+        private Mesh handMesh;
+
+        private void BuildHands()
+        {
+            handMesh = new Scenery(gameObject).BuildHand();
+            for (int i = 0; i < hands.Length; ++i)
+            {
+                bool hour = i % 2 == 0;
+                var hand = new GameObject(hour ? "Hour" : "Minute");
+                hand.AddComponent<MeshFilter>().sharedMesh = handMesh;
+                hand.AddComponent<MeshRenderer>().sharedMaterial = lightCycle;
+                hands[i] = hand.transform;
+                hands[i].SetParent(transform, false);
+                hands[i].localPosition = ClockCentre + (i < 2 ? ClockFront : -ClockFront) * (hour ? .05f : .064f);
+                hands[i].localScale = new Vector3(1, hour ? .32f : .48f, 1);
+            }
+        }
+
+        private void TurnHands(int seconds)
+        {
+            for (int i = 0; i < hands.Length; ++i)
+            {
+                float angle = i % 2 == 0 ? seconds / 120f : seconds / 10f;
+                hands[i].localRotation = Quaternion.LookRotation(i < 2 ? -ClockFront : ClockFront)
+                    * Quaternion.Euler(0, 0, -angle);
+            }
+        }
+
         internal sealed partial class Scenery
         {
             private void StreetRail(int start, int end)
@@ -169,9 +200,9 @@ namespace Berdates.Unity
                 Box(-4.36f,3.8f,ClockZ,.21f,.97f,.24f,Bark);
                 Box(-2.82f,4,ClockZ,.1f,.38f,.1f,Ink);
                 Oval(-2.82f,4.42f,ClockZ,.12f,.14f,.12f,Gold);
-                var centre = new Vector3(-2.82f,3.34f,ClockZ);
+                var centre = ClockCentre;
                 var across = new Vector3(.866f,0,.5f);
-                var front = new Vector3(.5f,0,-.866f);
+                var front = ClockFront;
                 ClockFace(centre,across,front);
                 ClockFace(centre,-across,-front);
                 Oval(centre.x,centre.y,centre.z,.09f,.09f,.09f,Bark);
@@ -193,9 +224,12 @@ namespace Berdates.Unity
                     if (i%5 == 0)
                         Quad(face+a*.49f+front*.009f-Dial(i+15)*.023f,a*.105f,Dial(i+15)*.046f,Ink);
                 }
-                foreach (int minutes in new[] { 44,48 })
-                    Quad(centre+front*.05f-Dial(minutes+15)*.024f,Dial(minutes)*(minutes==44 ? .32f : .48f),
-                        Dial(minutes+15)*.048f,Ink);
+            }
+
+            public Mesh BuildHand()
+            {
+                Quad(Vector3.left*.024f,Vector3.up,Vector3.right*.048f,Ink);
+                return Finish("Clock hand");
             }
         }
     }
