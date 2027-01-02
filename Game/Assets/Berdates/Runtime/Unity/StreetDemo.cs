@@ -15,6 +15,7 @@ namespace Berdates.Unity
         [SerializeField] private Camera riverView;
         [SerializeField] private Promenade street;
         [SerializeField] private StreetIntroduction introduction;
+        [SerializeField] private StyleSheet phoneStyle;
         private readonly ContactBook contacts = new ContactBook();
         private IStorySession meeting;
         private Encounter dialogue;
@@ -51,7 +52,7 @@ namespace Berdates.Unity
             var panel = GetComponent<UIDocument>().rootVisualElement;
             CreateHud(panel);
             phone = new PhoneView(panel, riverView, street.GetComponent<MeshRenderer>().sharedMaterial,
-                introduction.Backdrop, () => SetPhone(false));
+                introduction.Backdrop, phoneStyle, () => SetPhone(false));
             overlay = new StreetOverlay(panel, hud, introduction, StepMeeting, () => SetPaused(false));
             SetWalking(true);
         }
@@ -130,6 +131,7 @@ namespace Berdates.Unity
             overlay.Hint(available, x);
             overlay.UpdateNotice(Walking, Time.deltaTime);
             phone.Tick(Time.deltaTime);
+            if (PhoneOpen && ReadDevices) phone.FinishMouseInput(Mouse.current);
         }
 
         public bool StartConversation()

@@ -8,6 +8,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Camera = UnityEngine.Camera;
+using MouseButton = UnityEngine.InputSystem.LowLevel.MouseButton;
 using Physics = UnityEngine.Physics;
 using Time = UnityEngine.Time;
 using Vector2 = UnityEngine.Vector2;
@@ -184,6 +185,67 @@ namespace Berdates.Tests
     // Isolate the keyboard from the editor window and any physical devices, including in batch mode.
     public sealed class WalkInputTests : InputTestFixture
     {
+        // Go through Input System and panel picking. Submitting a button directly skips both.
+        [UnityTest]
+        public IEnumerator PhoneAcceptsMouseClicksOnBothReplies()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            var root = street.GetComponent<UIDocument>().rootVisualElement;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            Vector2 ButtonPoint(string name)
+            {
+                var button = root.Q<Button>(name);
+                Vector2 point = button.worldBound.center;
+                var panel = root.panel;
+                Assert.That(panel.Pick(point), Is.SameAs(button), name + " must receive clicks at its label");
+                var size = panel.visualTree.worldBound.size;
+                return new Vector2(point.x / size.x * UnityEngine.Screen.width,
+                    (1 - point.y / size.y) * UnityEngine.Screen.height);
+            }
+            IEnumerator Click(string name, string releaseOn = null)
+            {
+                var state = new MouseState { position = ButtonPoint(name) };
+                InputSystem.QueueStateEvent(mouse, state);
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, state.WithButton(MouseButton.Left));
+                yield return null;
+                Assert.That(mouse.leftButton.isPressed, Is.True);
+                if (releaseOn != null) state.position = ButtonPoint(releaseOn);
+                InputSystem.QueueStateEvent(mouse, state.WithButton(MouseButton.Left, false));
+                yield return null;
+                yield return null;
+            }
+            try
+            {
+                street.SetPhone(true);
+                yield return new UnityEngine.WaitForSeconds(.35f);
+                var text = root.Q<Label>(className: "journal-message");
+                var photo = root.Q<Image>("journal-photo");
+                Assert.That(photo.layout.height, Is.EqualTo(108).Within(2), "Allow pixel rounding at fractional panel scale");
+                Assert.That(text.resolvedStyle.whiteSpace, Is.EqualTo(WhiteSpace.Normal));
+                Assert.That(text.resolvedStyle.fontSize, Is.EqualTo(18));
+                Assert.That(root.Q("phone-screen").resolvedStyle.backgroundColor.a, Is.EqualTo(1f));
+                var answer = root.Q<Label>(className: "journal-saved");
+                yield return Click("phone-window", "phone-sky");
+                Assert.That(answer.text, Is.Null.Or.Empty, "Releasing on a different button cancels the click");
+                yield return Click("phone-window");
+                Assert.That(answer.text, Is.EqualTo("Тепле світло вікон"));
+                yield return Click("phone-edit");
+                yield return Click("phone-font");
+                Assert.That(text.resolvedStyle.fontSize, Is.EqualTo(25));
+                yield return Click("phone-sky");
+                Assert.That(answer.text, Is.EqualTo("Небо над мостом"));
+                yield return Click("phone-close");
+                Assert.That(street.Walking, Is.True);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+            }
+        }
+
         [UnityTest]
         public IEnumerator PhoneReturnsFocusAndPreservesReadingPosition()
         {
