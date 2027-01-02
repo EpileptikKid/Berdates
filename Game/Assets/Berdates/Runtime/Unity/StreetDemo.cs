@@ -16,6 +16,7 @@ namespace Berdates.Unity
         [SerializeField] private Promenade street;
         [SerializeField] private StreetIntroduction introduction;
         private readonly ContactBook contacts = new ContactBook();
+        private ContactChat chat;
         private IStorySession meeting;
         private Encounter dialogue;
         private Pose original;
@@ -51,7 +52,7 @@ namespace Berdates.Unity
             var panel = GetComponent<UIDocument>().rootVisualElement;
             CreateHud(panel);
             phone = new PhoneView(panel, riverView, street.GetComponent<MeshRenderer>().sharedMaterial,
-                introduction.Backdrop, () => SetPhone(false));
+                introduction.Backdrop, introduction.Portrait, () => SetPhone(false));
             overlay = new StreetOverlay(panel, hud, introduction, StepMeeting, () => SetPaused(false));
             SetWalking(true);
         }
@@ -77,7 +78,7 @@ namespace Berdates.Unity
             lastTransition = Time.frameCount;
             view = active ? View.Phone : View.Street;
             hud.style.display = active ? DisplayStyle.None : DisplayStyle.Flex;
-            phone.Show(active);
+            phone.Show(active, chat);
             Capture(!active);
         }
 
@@ -177,7 +178,11 @@ namespace Berdates.Unity
             hud.style.display = DisplayStyle.Flex;
             Walker.ApplyView();
             Capture(true);
-            if (added) overlay.ShowContact(introduction.ContactName);
+            if (added)
+            {
+                chat = introduction.FirstChat(Contacts);
+                overlay.ShowContact(chat.Name);
+            }
         }
 
         public void SetPaused(bool paused)

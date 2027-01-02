@@ -15,6 +15,8 @@ MonoBehaviour:
   characterId: lada
   contactName: Лада
   locationId: promenade
+  greeting: Ярино, це Лада. Рудий пересів у сусіднє вікно. Мені тепер увесь будинок малювати? :)
+  tip: Якщо будеш на набережній, знайди лавку під вербою. Звідти найкраще видно захід сонця. Я там завжди забуваю, що прийшла малювати.
   story: {fileID: 6231892579173505729, guid: 7a2103e11c534b53903de88a479c9f76, type: 3}
   portrait: {fileID: 2800000, guid: 92988d93d063434b90af685d6a67c238, type: 3}
   backdrop: {fileID: 2800000, guid: 70812b2c8b034ff0baae9a091dd50c0f, type: 3}
