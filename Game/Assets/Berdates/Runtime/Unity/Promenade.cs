@@ -11,6 +11,7 @@ namespace Berdates.Unity
         public const string LocationId = "promenade";
         private Mesh mesh;
         private Material lightCycle;
+        private Light sunlight;
         private static readonly int Sun = Shader.PropertyToID("_Sun");
         private static readonly int Light = Shader.PropertyToID("_LightMix");
         public StreetCrowd Crowd { get; private set; }
@@ -23,6 +24,10 @@ namespace Berdates.Unity
             var surface = GetComponent<MeshRenderer>();
             lightCycle = new Material(surface.sharedMaterial);
             surface.sharedMaterial = lightCycle;
+            sunlight = new GameObject("Promenade sun").AddComponent<Light>();
+            sunlight.transform.SetParent(transform, false);
+            sunlight.type = LightType.Directional;
+            sunlight.shadows = LightShadows.Soft;
             BuildHands();
             Crowd = new StreetCrowd(transform, lightCycle);
         }
@@ -35,8 +40,13 @@ namespace Berdates.Unity
             float elevation = 1.06f * Mathf.Cos(Mathf.Min(distance, 9) * Mathf.PI / 16);
             float bearing = Mathf.Clamp(hours / 7.3f, -1, 1) * .44f;
             float horizontal = Mathf.Cos(elevation);
-            lightCycle.SetVector(Sun, new Vector4(horizontal * Mathf.Sin(bearing),
-                Mathf.Sin(elevation), horizontal * Mathf.Cos(bearing), 0));
+            var direction = new Vector3(horizontal * Mathf.Sin(bearing),
+                Mathf.Sin(elevation), horizontal * Mathf.Cos(bearing));
+            lightCycle.SetVector(Sun, direction);
+            // The sky points towards the sun. The light travels in the opposite direction.
+            sunlight.transform.rotation = Quaternion.LookRotation(-direction);
+            sunlight.shadowStrength = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.01f, .15f, direction.y));
+            sunlight.enabled = sunlight.shadowStrength > 0;
             float day = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(4, 7, distance));
             float night = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(7.8f, 9.4f, distance));
             lightCycle.SetVector(Light, new Vector4(day, night, 0, 0));
@@ -221,21 +231,15 @@ namespace Berdates.Unity
                 output.SetVertices(positions);
                 output.SetColors(colors);
                 output.SetTriangles(indices, 0);
+                // Vertices are separate per triangle, so the caster gets flat face normals.
+                output.RecalculateNormals();
                 output.UploadMeshData(true);
                 return output;
-            }
-
-            // Painted ground shadows in the prototype mesh.
-            private void Shadow(float x, float z, float width, float length)
-            {
-                Quad(new Vector3(x, .008f, z - width * .5f),
-                    new Vector3(-.47f * length, 0, -length), Vector3.forward * width, 0x713b58);
             }
 
             private void Tree(float x, float z, float scale)
             {
                 Solid(x,0,z,.39f,3f,.41f);
-                Shadow(x,z,1.1f,4.6f);
                 Box(x,0,z,.36f,5.2f*scale,.38f,Bark);
                 for (int j = 0; j < 20; ++j)
                 {
@@ -251,7 +255,6 @@ namespace Berdates.Unity
             private void Lamp(float x, float z)
             {
                 Solid(x,0,z,.22f,3,.22f);
-                Shadow(x,z,.47f,15f);
                 Box(x,0,z,.1f,3.2f,.1f,Ink);
                 Box(x,0,z,.24f,.26f,.24f,Bark);
                 Box(x,3,z,.36f,.59f,.36f,Ink);
@@ -263,7 +266,6 @@ namespace Berdates.Unity
             private void Bench(float x, float z)
             {
                 Solid(x+.185f,0,z,.53f,.97f,1.95f);
-                Shadow(x+.36f,z,1.95f,3.8f);
                 for (int i = 0; i < 3; ++i)
                 {
                     Box(x+i*.15f,.4f,z,.13f,.06f,1.95f,0x72384d);

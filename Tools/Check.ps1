@@ -101,7 +101,8 @@ function Invoke-BerdatesStep([string]$task) {
         if ($task -ne "Player") { $arguments += "-sampleFrames" }
         if ($task -eq "FramesHD") { $arguments += "-sampleFullHD" }
         Invoke-BerdatesProcess $player $arguments $log
-        if (!(Select-String -LiteralPath $log -SimpleMatch "PACE PASS") -or
+        if (!(Select-String -LiteralPath $log -SimpleMatch "SHADOW PASS") -or
+            !(Select-String -LiteralPath $log -SimpleMatch "PACE PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "BANK PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "STREET PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "CROWD PASS") -or
@@ -115,9 +116,13 @@ function Invoke-BerdatesStep([string]$task) {
             throw "Missing bank, street, crowd, greeting, introduction, contact, QA-03, QA-04, phone or dialogue result. Check the current build and $log"
         }
         if ($task -ne "Player") {
+            if (!(Select-String -LiteralPath $log -SimpleMatch "SHADOW FRAME PASS")) {
+                throw "Missing deck shadow comparison. See $log"
+            }
             $folder = if ($task -eq "FramesHD") { Join-Path $logs "FullHD" } else { $logs }
             $required = @("StreetClock", "MeetingPoint", "BankTurn", "Willow", "Horizon",
                 "SunsetBank", "Night", "Daylight", "PhoneSunset", "PhoneDaylight",
+                "WillowSunset", "WillowNight", "WillowDay",
                 "Street", "NearLada", "River", "Return", "Oncoming", "Missed", "SecondPass",
                 "Paused", "Greeting", "IntroChoice", "IntroReply", "IntroHurry", "IntroInvitation", "ContactAdded",
                 "WalkPast", "RepeatPass", "Contacts", "Chat", "ChatLarge", "Phone", "PhoneLarge", "PhoneEnd", "PhoneAnswer")
