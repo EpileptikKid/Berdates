@@ -61,7 +61,6 @@ namespace Berdates.Unity
                 return mesh;
             }
             Promenade.Scenery Shape() => new Promenade.Scenery(null);
-            Mesh shadow = Keep(Shape().BuildShadow());
             Mesh thigh = Keep(Shape().BuildThigh()), shin = Keep(Shape().BuildShin());
             Mesh trainers = Keep(Shape().BuildShoe(0x563642));
             void Place(string name, float lane, float z, float speed, float scale,
@@ -78,7 +77,7 @@ namespace Berdates.Unity
                 {
                     Root = root, Lane = lane, Distance = z, Speed = speed, Rhythm = walkers.Count * 2.4f,
                     Rig = new PedestrianRig(root, material, scale, walkers.Count * .37f,
-                        shadow, torso, thigh, shin, shoe, sleeve)
+                        torso, thigh, shin, shoe, sleeve)
                 };
                 root.localPosition = walker.Sample(z, out var heading);
                 root.localRotation = Quaternion.LookRotation(heading * Mathf.Sign(speed));

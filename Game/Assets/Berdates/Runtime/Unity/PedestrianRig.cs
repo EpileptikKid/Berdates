@@ -35,7 +35,7 @@ namespace Berdates.Unity
         }
 
         public PedestrianRig(Transform root, Material material, float scale, float phase,
-            Mesh shadow, Mesh torsoMesh, Mesh thigh, Mesh shin, Mesh shoe, Mesh sleeve)
+            Mesh torsoMesh, Mesh thigh, Mesh shin, Mesh shoe, Mesh sleeve)
         {
             this.scale = scale;
             this.phase = phase;
@@ -50,7 +50,8 @@ namespace Berdates.Unity
                 return piece.transform;
             }
             // The model faces -Z. Keep the root's forward vector aligned with the route.
-            var model = Part(root, shadow, 0, 0);
+            var model = new GameObject("Body").transform;
+            model.SetParent(root, false);
             model.localRotation = Quaternion.Euler(0,180,0);
             model.localScale = Vector3.one * scale;
             torso = Part(model, torsoMesh, 0, 0);

@@ -123,6 +123,7 @@ function Invoke-BerdatesStep([string]$task) {
             $required = @("StreetClock", "MeetingPoint", "BankTurn", "Willow", "Horizon",
                 "SunsetBank", "Night", "Daylight", "PhoneSunset", "PhoneDaylight",
                 "WillowSunset", "WillowNight", "WillowDay",
+                "PasserFeet", "LadaFeet",
                 "Street", "NearLada", "River", "Return", "Oncoming", "Missed", "SecondPass",
                 "Paused", "Greeting", "IntroChoice", "IntroReply", "IntroHurry", "IntroInvitation", "ContactAdded",
                 "WalkPast", "RepeatPass", "Contacts", "Chat", "ChatLarge", "Phone", "PhoneLarge", "PhoneEnd", "PhoneAnswer")
@@ -170,6 +171,7 @@ function Invoke-BerdatesStep([string]$task) {
             "ClockDoesNotRequireBankAndWillowHasAReturnPath","BankRailsBenchAndWillowBlockRunning",
             "WalkThroughMovingCrowdToWillowAndBack",
             "MissedCompanionReturnsWithinReach","CrowdReusesWalkersAndKeepsClearOfWaitingPlayer",
+            "PedestriansCastShadowsWithoutGroundDiscs",
             "GreetingRequiresProximityViewAndClearSight","PausedStreetAndGreetingConsumeOneKeyPressAtATime",
             "KeyboardIntroductionReturnsControlAndKeepsOneContact",
             "StartupShowsOnlyStreetAndRestoresItAfterPhoneAndPause",

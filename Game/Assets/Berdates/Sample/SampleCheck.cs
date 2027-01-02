@@ -222,7 +222,16 @@ namespace Berdates.Sample
                 throw new InvalidOperationException("Expected to be out of earshot at the start.");
             yield return null;
             capture?.Invoke("Street");
-            Run(Vector2.up, 117);
+            Run(Vector2.up, 50);
+            if (capture != null)
+            {
+                walker.Move(Vector2.zero, new Vector2(90,-40), false, 0);
+                yield return null;
+                yield return null;
+                capture("PasserFeet");
+                walker.Move(Vector2.zero, new Vector2(-90,40), false, 0);
+            }
+            Run(Vector2.up, 67);
             var stop = walker.Position;
             walker.Move(Vector2.zero, Vector2.zero, false, dt);
             if (Mathf.Abs(stop.z - 10.96f) > .08f || Mathf.Abs(stop.z - walker.Position.z) > .002f)
@@ -231,6 +240,14 @@ namespace Berdates.Sample
             capture?.Invoke("NearLada");
             if (!street.CanAddress || street.Contacts.Count != 0)
                 throw new InvalidOperationException("Expected an optional first greeting");
+            if (capture != null)
+            {
+                walker.Move(Vector2.zero, new Vector2(0,-40), false, 0);
+                yield return null;
+                yield return null;
+                capture("LadaFeet");
+                walker.Move(Vector2.zero, new Vector2(0,40), false, 0);
+            }
             Run(Vector2.up, 60);
             if (walker.Position.z < 11.72f || walker.Position.z > 11.95f)
                 throw new InvalidOperationException("Lada collision: " + walker.Position);
