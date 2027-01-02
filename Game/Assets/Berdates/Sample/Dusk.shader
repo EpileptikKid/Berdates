@@ -1,5 +1,10 @@
 Shader "Berdates/Dusk"
 {
+    Properties
+    {
+        _Sun ("Sun direction", Vector) = (.422,.143,.8952,0)
+        _LightMix ("Day and night weights", Vector) = (0,0,0,0)
+    }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" }
@@ -10,6 +15,11 @@ Shader "Berdates/Dusk"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                float4 _Sun;
+                float4 _LightMix;
+            CBUFFER_END
 
             struct Varyings
             {
@@ -34,18 +44,28 @@ Shader "Berdates/Dusk"
                 return frac((q.x + q.y) * q.z);
             }
 
-            static const float3 sun = float3(.422, .143, .8952);
+            float3 palette(float3 dusk, float3 day, float3 night)
+            {
+                return lerp(lerp(dusk, day, _LightMix.x), night, _LightMix.y);
+            }
+
             float3 sky(float3 direction)
             {
                 float height = saturate(direction.y * 1.7);
-                float3 horizon = float3(1.0, .75, .47);
-                float3 pink = float3(.92, .42, .44);
-                float3 violet = float3(.28, .24, .48);
-                float3 c = lerp(horizon, pink, smoothstep(.04,.52,height));
-                c = lerp(c, violet, smoothstep(.4,1.1,height));
-                float d = length(direction - sun);
-                c += float3(.38,.29,.08) * exp(-d * 5.4);
-                return lerp(float3(1.,1.,.86), c, smoothstep(.055,.057,d));
+                float3 horizon = palette(float3(1.,.75,.47),float3(.88,.94,1.),float3(.39,.35,.54));
+                float3 middle = palette(float3(.92,.42,.44),float3(.42,.76,.96),float3(.13,.18,.36));
+                float3 zenith = palette(float3(.28,.24,.48),float3(.21,.48,.81),float3(.046,.065,.18));
+                float3 c = lerp(horizon, middle, smoothstep(.04,.52,height));
+                c = lerp(c, zenith, smoothstep(.4,1.1,height));
+                // Stable points of light anchored to the sky as the camera turns.
+                float2 cell = direction.xz / (1. + abs(direction.y)) * 132.;
+                float star = smoothstep(.974,1.,noise(floor(cell)));
+                c += star * (1. - smoothstep(.01,.14,length(frac(cell)-.5)))
+                    * smoothstep(.08,.29,direction.y) * _LightMix.y * .72;
+                float d = length(direction - _Sun.xyz);
+                c += float3(.38,.29,.08) * exp(-d * 5.4) * (1. - _LightMix.y);
+                float disc = (1. - smoothstep(.055,.057,d)) * smoothstep(-.06,.01,direction.y);
+                return lerp(c, float3(1.,1.,.86), disc);
             }
 
             half4 Frag(Varyings i) : SV_Target
@@ -65,17 +85,33 @@ Shader "Berdates/Dusk"
                     float ripple = noise(floor(uv + float2(_Time.y * .36, sin(_Time.y + uv.x))));
                     float3 reflection = ray * float3(1,-1,1);
                     reflection.xy += (ripple - .5) * float2(.13,.088);
-                    c = lerp(float3(.32,.21,.39), sky(reflection), saturate(.7 + ray.y*.84 + ripple*.26));
+                    float3 deep = palette(float3(.32,.21,.39),float3(.12,.44,.6),float3(.05,.07,.18));
+                    c = lerp(deep, sky(reflection), saturate(.7 + ray.y*.84 + ripple*.26));
                     c *= .86 + .14 * ripple;
-                    c += smoothstep(.76,1.,ripple) * exp(-abs(ray.x - sun.x)*10.) * saturate(ray.z) * .5;
+                    c += smoothstep(.76,1.,ripple) * exp(-abs(ray.x - _Sun.x)*10.) * saturate(ray.z)
+                        * .5 * smoothstep(-.10,.05,_Sun.y);
+                    if (_LightMix.y > 0. && ray.z > .1 && i.world.z < 45.)
+                    {
+                        // Project the reflected ray to the row of lamps on the bridge.
+                        float2 hit = i.world.xy + ray.xy * float2(1,-1) * ((45.-i.world.z) / ray.z);
+                        float lamp = clamp(round((hit.x-3.)*.25),0.,19.) * 4. + 3.;
+                        float dx = abs(hit.x - lamp + (ripple-.5)*.55);
+                        float glint = (1.-smoothstep(.03,.42,dx)) * saturate(1.-abs(hit.y-3.)*.38);
+                        c += float3(1.,.64,.25) * glint * ripple * _LightMix.y;
+                    }
                 }
                 else
                 {
-                    float light = saturate(dot(normal, normalize(float3(.61,.7,.4))));
+                    float3 source = lerp(_Sun.xyz + float3(0,.55,0),float3(.25,.65,.45),_LightMix.y);
+                    float light = saturate(dot(normal, normalize(source)));
                     c *= lerp(float3(.85,.82,.93),float3(1.22,1.13,1.04),light);
-                    c = lerp(c, float3(.98,.54,.5), .65 * smoothstep(15., 80., length(view)));
-                    float glow = exp(-length(ray - sun)*6.2);
-                    c += glow * float3(.34,.14,.08);
+                    c *= palette(float3(1,1,1),float3(.96,1.15,1.19),float3(.41,.49,.78));
+                    if (i.tint.a < .9) // Lit windows and lanterns
+                        c = lerp(float3(1.,.79,.43),float3(.62,.77,.88),_LightMix.x);
+                    float3 haze = palette(float3(.98,.54,.5),float3(.78,.88,.99),float3(.22,.24,.43));
+                    c = lerp(c, haze, .65 * smoothstep(15., 80., length(view)));
+                    float glow = exp(-length(ray - _Sun.xyz)*6.2);
+                    c += glow * float3(.34,.14,.08) * (1. - _LightMix.y);
                 }
                 c += (noise(i.position.xy) - .5) * .018;
                 #ifndef UNITY_COLORSPACE_GAMMA

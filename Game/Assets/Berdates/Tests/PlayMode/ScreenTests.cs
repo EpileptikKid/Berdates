@@ -270,6 +270,57 @@ namespace Berdates.Tests
     public sealed class WalkInputTests : InputTestFixture
     {
         [UnityTest]
+        public IEnumerator StreetClockIgnoresReadingPauseAndPreview()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            var keys = InputSystem.AddDevice<Keyboard>();
+            float rate = Time.timeScale;
+            IEnumerator Tap(Key key)
+            {
+                InputSystem.QueueStateEvent(keys, new KeyboardState(key));
+                yield return null;
+                InputSystem.QueueStateEvent(keys, new KeyboardState());
+                yield return null;
+            }
+
+            try
+            {
+                long initial = street.WorldSeconds;
+                Assert.That(street.MinutesPerDay, Is.EqualTo(12));
+                yield return Tap(Key.F6);
+                Assert.That(street.MinutesPerDay, Is.EqualTo(24));
+                Assert.That(street.WorldSeconds - initial, Is.InRange(0L, 60L));
+                yield return Tap(Key.F7);
+                Assert.That(street.WorldSeconds, Is.InRange(74880L, 74940L));
+                yield return Tap(Key.P);
+                long atPhone = street.WorldSeconds;
+                yield return Tap(Key.F7);
+                yield return Tap(Key.Escape);
+                Assert.That(street.Paused && street.PhoneOpen);
+                yield return Tap(Key.F6);
+                yield return Tap(Key.Escape);
+                Assert.That(street.WorldSeconds, Is.EqualTo(atPhone));
+                Assert.That(street.MinutesPerDay, Is.EqualTo(24));
+                yield return Tap(Key.P);
+                yield return Tap(Key.F4);
+                long atPreview = street.WorldSeconds;
+                yield return new UnityEngine.WaitForSecondsRealtime(.15f);
+                Assert.That(street.WorldSeconds, Is.EqualTo(atPreview));
+                yield return Tap(Key.F4);
+                yield return new UnityEngine.WaitForSecondsRealtime(.15f);
+                Assert.That(street.Walking);
+                Assert.That(street.WorldSeconds, Is.GreaterThan(atPreview));
+            }
+            finally
+            {
+                Time.timeScale = rate;
+                InputSystem.RemoveDevice(keys);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator StartupShowsOnlyStreetAndRestoresItAfterPhoneAndPause()
         {
             yield return SceneManager.LoadSceneAsync("FirstEncounter");

@@ -16,6 +16,8 @@ namespace Berdates.Unity
         private readonly ScrollView thread;
         private readonly ScrollView chat;
         private readonly Label saved, title, sender, greeting, tip, actionKeys, actionHint;
+        private readonly Label time;
+        public void SetTime(string value) => time.text = value;
         private readonly Button font, first, edit, contact, diary, back;
         private readonly Action close;
         private bool hasContact;
@@ -44,7 +46,7 @@ namespace Berdates.Unity
             glass.style.height = PhoneModel.Height;
 
             var status = Row(glass, "phone-status");
-            Text(status, "20:48", "phone-time");
+            time = Text(status, "", "phone-time");
             Row(status, "phone-island");
             var icons = Row(status, "phone-icons");
             for (int i = 0; i < 4; i++)

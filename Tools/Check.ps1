@@ -101,7 +101,8 @@ function Invoke-BerdatesStep([string]$task) {
         if ($task -ne "Player") { $arguments += "-sampleFrames" }
         if ($task -eq "FramesHD") { $arguments += "-sampleFullHD" }
         Invoke-BerdatesProcess $player $arguments $log
-        if (!(Select-String -LiteralPath $log -SimpleMatch "BANK PASS") -or
+        if (!(Select-String -LiteralPath $log -SimpleMatch "PACE PASS") -or
+            !(Select-String -LiteralPath $log -SimpleMatch "BANK PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "STREET PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "CROWD PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "GREETING PASS") -or
@@ -116,6 +117,7 @@ function Invoke-BerdatesStep([string]$task) {
         if ($task -ne "Player") {
             $folder = if ($task -eq "FramesHD") { Join-Path $logs "FullHD" } else { $logs }
             $required = @("StreetClock", "MeetingPoint", "BankTurn", "Willow", "Horizon",
+                "SunsetBank", "Night", "Daylight", "PhoneSunset", "PhoneDaylight",
                 "Street", "NearLada", "River", "Return", "Oncoming", "Missed", "SecondPass",
                 "Paused", "Greeting", "IntroChoice", "IntroReply", "IntroHurry", "IntroInvitation", "ContactAdded",
                 "WalkPast", "RepeatPass", "Contacts", "Chat", "ChatLarge", "Phone", "PhoneLarge", "PhoneEnd", "PhoneAnswer")
@@ -166,6 +168,7 @@ function Invoke-BerdatesStep([string]$task) {
             "GreetingRequiresProximityViewAndClearSight","PausedStreetAndGreetingConsumeOneKeyPressAtATime",
             "KeyboardIntroductionReturnsControlAndKeepsOneContact",
             "StartupShowsOnlyStreetAndRestoresItAfterPhoneAndPause",
+            "StreetClockIgnoresReadingPauseAndPreview",
             "PhoneReturnsFocusAndPreservesReadingPosition","PhoneAcceptsMouseClicksOnBothReplies",
             "SunsetTipSurvivesReopeningAndKeepsJournalSeparate",
             "PausedPreviewKeepsReplyAndRestoresFocus",

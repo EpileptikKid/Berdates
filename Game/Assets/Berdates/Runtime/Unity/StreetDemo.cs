@@ -16,13 +16,17 @@ namespace Berdates.Unity
         [SerializeField] private Promenade street;
         [SerializeField] private StreetIntroduction introduction;
         private readonly ContactBook contacts = new ContactBook();
+        private readonly WorldClock clock = new WorldClock();
+        private const int Evening = 19 * 3600 + 30 * 60;
+        private const int PreviewSunset = 20 * 3600 + 48 * 60;
+        private static readonly int[] landmarks = { 14 * 3600, Evening, PreviewSunset, 23 * 3600 };
         private ContactChat chat;
         private IStorySession meeting;
         private Encounter dialogue;
         private Pose original;
         private float originalFov;
         private VisualElement hud;
-        private Label bob, streetName;
+        private Label bob, streetName, streetTime, pace;
         private StreetOverlay overlay;
         private PhoneView phone;
         private Quaternion companionHeading;
@@ -32,6 +36,8 @@ namespace Berdates.Unity
         private enum View { Street, Meeting, Preview, Phone }
         private View view;
         public bool Walking => view == View.Street && !Paused;
+        public long WorldSeconds => clock.TotalSeconds;
+        public int MinutesPerDay => clock.MinutesPerDay;
         public bool InMeeting => view == View.Meeting;
         public bool PhoneOpen => view == View.Phone;
         public bool Paused { get; private set; }
@@ -55,13 +61,53 @@ namespace Berdates.Unity
             phone = new PhoneView(panel, riverView, street.GetComponent<MeshRenderer>().sharedMaterial,
                 introduction.Backdrop, introduction.Portrait, () => SetPhone(false));
             overlay = new StreetOverlay(panel, hud, introduction, StepMeeting, () => SetPaused(false));
+            clock.AdvanceTo(Evening);
+            RefreshTime();
             SetWalking(true);
+        }
+
+        public void AdvanceClock(double seconds)
+        {
+            if (!Walking) return;
+            long before = WorldSeconds;
+            clock.Advance(seconds);
+            if (before != WorldSeconds) RefreshTime(before / 60 != WorldSeconds / 60);
+        }
+
+        public void TogglePace()
+        {
+            if (!Walking) return;
+            clock.TogglePace();
+            RefreshTime();
+        }
+
+        // Prototype shortcut. Visit the next lighting preset in chronological order.
+        public void SkipToNextLight()
+        {
+            if (!Walking) return;
+            long midnight = WorldSeconds - clock.SecondOfDay;
+            int next = System.Array.Find(landmarks, time => time > clock.SecondOfDay);
+            clock.AdvanceTo(midnight + (next == 0 ? WorldClock.SecondsPerDay + landmarks[0] : next));
+            RefreshTime();
+        }
+
+        private void RefreshTime(bool updateLabels = true)
+        {
+            street.SetTime(clock.SecondOfDay);
+            if (!updateLabels) return;
+            int minute = clock.SecondOfDay / 60;
+            string time = $"{minute / 60:00}:{minute % 60:00}";
+            streetTime.text = $"БЕРДИЧІВ    /    ДЕНЬ {clock.Day}    /    {time}";
+            pace.text = $"F6   Доба {MinutesPerDay} хв      F7   Час доби";
+            phone.SetTime(time);
+            overlay.SetTime(time);
         }
 
         public void SetWalking(bool walking)
         {
             if (Paused || InMeeting || PhoneOpen) return;
             view = walking ? View.Street : View.Preview;
+            street.SetTime(walking ? clock.SecondOfDay : PreviewSunset);
             dialogue.SetVisible(!walking);
             hud.style.display = walking ? DisplayStyle.Flex : DisplayStyle.None;
             Crowd.Show(walking);
@@ -250,6 +296,9 @@ namespace Berdates.Unity
             }
             if (!Walking) return;
             if (keys != null && keys.eKey.wasPressedThisFrame && StartConversation()) return;
+            if (keys != null && keys.f6Key.wasPressedThisFrame) TogglePace();
+            else if (keys != null && keys.f7Key.wasPressedThisFrame) SkipToNextLight();
+            else AdvanceClock(Time.deltaTime);
             var pointer = Mouse.current;
             if (keys != null && keys.bKey.wasPressedThisFrame)
             {
@@ -273,9 +322,12 @@ namespace Berdates.Unity
             panel.Add(hud);
             var heading = new VisualElement { name = "street-title" };
             hud.Add(heading);
-            heading.Add(new Label("БЕРДИЧІВ    /    20:48"));
+            streetTime = new Label { name = "street-time" };
+            heading.Add(streetTime);
             streetName = new Label("Набережна") { name = "street-name" };
             heading.Add(streetName);
+            pace = new Label { name = "street-pace" };
+            heading.Add(pace);
             var controls = new VisualElement { name = "walk-controls" };
             hud.Add(controls);
             Label Hint(string key, string text)

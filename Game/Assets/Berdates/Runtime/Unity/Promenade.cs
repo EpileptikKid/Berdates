@@ -10,6 +10,9 @@ namespace Berdates.Unity
     {
         public const string LocationId = "promenade";
         private Mesh mesh;
+        private Material lightCycle;
+        private static readonly int Sun = Shader.PropertyToID("_Sun");
+        private static readonly int Light = Shader.PropertyToID("_LightMix");
         public StreetCrowd Crowd { get; private set; }
         public Transform Companion => Crowd.Companion;
 
@@ -17,12 +20,34 @@ namespace Berdates.Unity
         {
             mesh = new Scenery(gameObject).Build();
             GetComponent<MeshFilter>().sharedMesh = mesh;
-            Crowd = new StreetCrowd(transform, GetComponent<MeshRenderer>().sharedMaterial);
+            var surface = GetComponent<MeshRenderer>();
+            lightCycle = new Material(surface.sharedMaterial);
+            surface.sharedMaterial = lightCycle;
+            BuildHands();
+            Crowd = new StreetCrowd(transform, lightCycle);
+        }
+
+        internal void SetTime(int secondOfDay)
+        {
+            // Prototype light cycle. Sunrise and sunset are symmetric around 13:30.
+            float hours = secondOfDay / 3600f - 13.5f;
+            float distance = Mathf.Abs(hours);
+            float elevation = 1.06f * Mathf.Cos(Mathf.Min(distance, 9) * Mathf.PI / 16);
+            float bearing = Mathf.Clamp(hours / 7.3f, -1, 1) * .44f;
+            float horizontal = Mathf.Cos(elevation);
+            lightCycle.SetVector(Sun, new Vector4(horizontal * Mathf.Sin(bearing),
+                Mathf.Sin(elevation), horizontal * Mathf.Cos(bearing), 0));
+            float day = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(4, 7, distance));
+            float night = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(7.8f, 9.4f, distance));
+            lightCycle.SetVector(Light, new Vector4(day, night, 0, 0));
+            TurnHands(secondOfDay);
         }
 
         private void OnDestroy()
         {
             if (mesh != null) Destroy(mesh);
+            if (handMesh != null) Destroy(handMesh);
+            if (lightCycle != null) Destroy(lightCycle);
             Crowd?.Dispose();
         }
 
@@ -34,6 +59,7 @@ namespace Berdates.Unity
             private readonly System.Random random = new System.Random(117);
             private const int Ink = 0x32213f;
             private const int Gold = 0xffce78;
+            private const byte LitWindow = 204;
             private const int Bark = 0x462441;
             private readonly GameObject owner;
 
@@ -75,7 +101,7 @@ namespace Berdates.Unity
                     {
                         Box(-17,0,z,4,9,13,0x724260);
                         for (int window = -2; window <= 2; ++window)
-                            Box(-15,2,z + window*2,.08f,1.45f,1,Gold);
+                            Box(-15,2,z + window*2,.08f,1.45f,1,Gold,LitWindow);
                         continue;
                     }
                     Box(-7,0,z, 5,height,7, (j & 1) == 0 ? 0x944863 : 0xad5e62);
@@ -88,8 +114,9 @@ namespace Berdates.Unity
                         for (int col = -2; col <= 2; col += 2)
                         {
                             Box(-4.48f,row,z + col,.07f,1.56f,1.04f, Bark);
+                            bool lit = random.Next(3) == 1;
                             Box(-4.43f,row + .08f,z + col,.04f,1.36f,.84f,
-                                random.Next(3) == 1 ? Gold : 0xc97b73);
+                                lit ? Gold : 0xc97b73, lit ? LitWindow : (byte)255);
                             Box(-4.4f,row,z + col,.02f,1.5f,.05f, Bark);
                             Box(-4.39f,row + .99f,z + col,.03f,.065f,.94f, Bark);
                             Box(-4.4f,row-.07f,z + col,.24f,.11f,1.15f, Bark);
@@ -150,11 +177,12 @@ namespace Berdates.Unity
                     Box(x,12.35f,66,1,.14f,.14f,Ink);
                 }
                 Box(46,.9f,45,88,.35f,1, 0x512d4e);
+                // Dusk.shader projects these lamps onto the river at night.
                 for (int x = 3; x < 80; x += 4)
                 {
                     Box(x,-1,45,.32f,2,.48f,Bark);
                     Box(x,1,45,.06f,1.9f,.06f,Bark);
-                    Box(x,2.88f,45,.23f,.23f,.23f,Gold);
+                    Box(x,2.88f,45,.23f,.23f,.23f,Gold,LitWindow);
                 }
                 for (int i = 0; i < 8; i++)
                 {
@@ -197,7 +225,7 @@ namespace Berdates.Unity
                 return output;
             }
 
-            // Flat shadows follow the fixed sunset across the pavement.
+            // Painted ground shadows in the prototype mesh.
             private void Shadow(float x, float z, float width, float length)
             {
                 Quad(new Vector3(x, .008f, z - width * .5f),
@@ -227,7 +255,7 @@ namespace Berdates.Unity
                 Box(x,0,z,.1f,3.2f,.1f,Ink);
                 Box(x,0,z,.24f,.26f,.24f,Bark);
                 Box(x,3,z,.36f,.59f,.36f,Ink);
-                Box(x,3.06f,z,.38f,.45f,.38f,Gold);
+                Box(x,3.06f,z,.38f,.45f,.38f,Gold,LitWindow);
                 Box(x,3.58f,z,.53f,.08f,.53f,Bark);
                 Box(x,3.66f,z,.15f,.18f,.15f,Ink);
             }

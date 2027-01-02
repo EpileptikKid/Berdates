@@ -98,8 +98,38 @@ internal static class Program
             "A chat associates the tip with the existing contact and place");
     }
 
+    static void CheckClock()
+    {
+        var clock = new WorldClock();
+        clock.Advance(.00625);
+        clock.TogglePace();
+        clock.Advance(.00625);
+        Check(clock.TotalSeconds == 1 && clock.MinutesPerDay == 24, "P2: keep fractional time across pace changes");
+        clock.AdvanceTo(WorldClock.SecondsPerDay - 1);
+        clock.Advance(.015);
+        Check(clock.Day == 1 && clock.SecondOfDay == 86399, "P2: jump lands exactly on its target");
+        clock.Advance(.002);
+        Check(clock.Day == 2 && clock.SecondOfDay == 0, "P2: cross midnight once");
+        foreach (int minutes in new[] { 12, 24 })
+        {
+            var day = new WorldClock();
+            if (minutes == 24) day.TogglePace();
+            for (int i = 0; i < minutes * 60 * 64; ++i) day.Advance(1d / 64);
+            Check(day.TotalSeconds == 86400 && day.Day == 2, $"P2: full day in {minutes} minutes");
+        }
+        foreach (double value in new[] { -1, double.NaN, double.PositiveInfinity })
+        {
+            try { clock.Advance(value); throw new Exception("Accepted invalid elapsed time"); }
+            catch (ArgumentOutOfRangeException) { }
+        }
+        try { clock.AdvanceTo(0); throw new Exception("Clock went backwards"); }
+        catch (ArgumentOutOfRangeException) { }
+        Check(clock.TotalSeconds == 86400, "P2: reject invalid clock input without mutation");
+    }
+
     static void Main()
     {
+        CheckClock();
         CheckContacts();
         CheckChat();
         const string path = "Game/Assets/Berdates/Runtime/Core/Berdates.Core.asmdef";
