@@ -107,7 +107,7 @@ function Invoke-BerdatesStep([string]$task) {
             !(Select-String -LiteralPath $log -SimpleMatch "INTRO PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "CONTACT PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "QA-03 PASS") -or
-            !(Select-String -LiteralPath $log -SimpleMatch "PHONE PASS") -or
+            !(Select-String -LiteralPath $log -Pattern '^PHONE PASS: .*photo, scroll, pointer reply, return') -or
             !(Select-String -LiteralPath $log -SimpleMatch "SAMPLE PASS")) {
             throw "Missing street, crowd, greeting, introduction, contact, QA-03, phone or dialogue result. Check the current build and $log"
         }
@@ -160,7 +160,7 @@ function Invoke-BerdatesStep([string]$task) {
             "MissedCompanionReturnsWithinReach","CrowdReusesWalkersAndKeepsClearOfWaitingPlayer",
             "GreetingRequiresProximityViewAndClearSight","PausedStreetAndGreetingConsumeOneKeyPressAtATime",
             "KeyboardIntroductionReturnsControlAndKeepsOneContact",
-            "PhoneReturnsFocusAndPreservesReadingPosition",
+            "PhoneReturnsFocusAndPreservesReadingPosition","PhoneAcceptsMouseClicksOnBothReplies",
             "PausedPreviewKeepsReplyAndRestoresFocus",
             "SpeedIsIndependentOfDiagonalInputPitchAndBobbing","StreetMouseKeyboardAndDialogueKeepSeparateControls")) {
             $tests = $run.SelectNodes(".//test-case[@name='$case']")

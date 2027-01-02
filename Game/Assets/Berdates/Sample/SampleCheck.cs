@@ -284,6 +284,23 @@ namespace Berdates.Sample
             Debug.Log($"QA-03 PASS: repeat at {near:F2}m, next lap at {returned:F2}m, one contact, no restart");
         }
 
+        private static void ClickPhone(Button button)
+        {
+            var point = button.worldBound.center;
+            var hit = button.panel.Pick(point);
+            if (hit != button) throw new InvalidOperationException("Cannot click " + button.name);
+            var mouse = new Event { type = EventType.MouseDown, mousePosition = point, button = 0, clickCount = 1 };
+            using (var down = PointerDownEvent.GetPooled(mouse))
+            {
+                down.target = hit;
+                hit.SendEvent(down);
+            }
+            mouse.type = EventType.MouseUp;
+            using var up = PointerUpEvent.GetPooled(mouse);
+            up.target = hit;
+            hit.SendEvent(up);
+        }
+
         public static IEnumerator CheckPhone(StreetDemo street, Action<string> capture)
         {
             var root = street.GetComponent<UIDocument>().rootVisualElement;
@@ -299,30 +316,38 @@ namespace Berdates.Sample
             while (Time.unscaledTime < until) yield return null;
             if (!street.PhoneOpen || street.Walking || street.CanAddress || layer.resolvedStyle.display != DisplayStyle.Flex)
                 throw new InvalidOperationException("Phone did not receive control");
-            capture?.Invoke("Phone");
             var normalSize = message.resolvedStyle.fontSize;
-            Submit(font);
+            capture?.Invoke("Phone");
+            var photoHeight = layer.Q<Image>("journal-photo").layout.height;
+            var wrap = message.resolvedStyle.whiteSpace;
+            var background = layer.Q("phone-screen").resolvedStyle.backgroundColor.a;
+            Debug.Log($"PHONE LAYOUT: size={normalSize}, wrap={wrap}, photo={photoHeight}, alpha={background}");
+            // Pixel snapping can move each edge of the photo at a fractional panel scale.
+            if (Mathf.Abs(normalSize - 18) > .5f || wrap != WhiteSpace.Normal ||
+                Mathf.Abs(photoHeight - 108) > 2 || background < .99f)
+                throw new InvalidOperationException("Check PHONE LAYOUT for the text, photo and background");
+            ClickPhone(font);
             yield return null;
             yield return null;
-            if (message.resolvedStyle.fontSize <= normalSize || thread.verticalScroller.highValue <= 0)
+            if (Mathf.Abs(message.resolvedStyle.fontSize - 25) > .5f || thread.verticalScroller.highValue <= 0)
                 throw new InvalidOperationException("Expected a larger scrollable message");
             capture?.Invoke("PhoneLarge");
             thread.verticalScroller.value = thread.verticalScroller.highValue;
             yield return null;
             yield return null;
             capture?.Invoke("PhoneEnd");
-            Submit(layer.Q<Button>("phone-sky"));
+            ClickPhone(layer.Q<Button>("phone-sky"));
             yield return null;
             yield return null;
             if (layer.Q<Label>(className: "journal-saved").text != "Небо над мостом")
                 throw new InvalidOperationException("Phone response was not selected");
             capture?.Invoke("PhoneAnswer");
-            Submit(layer.Q<Button>("phone-close"));
+            ClickPhone(layer.Q<Button>("phone-close"));
             yield return null;
             if (!street.Walking || street.PhoneOpen || street.Walker.Position != player ||
                 Camera.main.transform.rotation != facing || street.Contacts.Count != contacts)
                 throw new InvalidOperationException("Phone did not return control to the same walk");
-            Debug.Log($"PHONE PASS: {normalSize} to {message.resolvedStyle.fontSize}, scroll, reply, return");
+            Debug.Log($"PHONE PASS: {normalSize} to {message.resolvedStyle.fontSize}, photo, scroll, pointer reply, return");
         }
 
         public static IEnumerator WalkRoutes(Encounter encounter, Action<string> capture)
@@ -483,7 +508,7 @@ namespace Berdates.Sample
                 if (fullHD) folder = Path.Combine(folder, "FullHD");
                 Directory.CreateDirectory(folder);
                 var document = encounter.GetComponent<UIDocument>();
-                var view = new RenderTexture(fullHD ? 1920 : 1280, fullHD ? 1080 : 720, 24);
+                var view = new RenderTexture(fullHD ? 1920 : Screen.width, fullHD ? 1080 : Screen.height, 24);
                 var frame = new RenderTexture(view.width, view.height, 24);
                 view.Create();
                 frame.Create();

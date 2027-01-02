@@ -14,6 +14,7 @@ namespace Berdates.Unity
         private readonly ScrollView thread;
         private readonly Label saved;
         private readonly Button font, first, edit;
+        private Button pressed;
         private VisualElement focus;
         private bool large, suspended, open, answered;
         private Vector2 panelSize;
@@ -27,10 +28,12 @@ namespace Berdates.Unity
             "Я думала, що запам’ятаю Бердичів за вежами. А тепер заплющую очі й бачу, як у будинку навпроти вмикають світло. Спочатку на кухні, потім у коридорі.\n\n" +
             "Хтось ставить на плиту чайник. У шибці відбивається рожеве небо, і на мить пішохідний міст простягається через усю кухню.";
 
-        public PhoneView(VisualElement root, Camera camera, Material material, Texture2D panorama, Action close)
+        public PhoneView(VisualElement root, Camera camera, Material material, Texture2D panorama,
+            StyleSheet style, Action close)
         {
             model = new PhoneModel(camera, material);
             layer = Row(root, "phone-layer");
+            layer.styleSheets.Add(style);
             glass = Row(layer, "phone-screen");
             glass.style.width = PhoneModel.Width;
             glass.style.height = PhoneModel.Height;
@@ -86,6 +89,7 @@ namespace Berdates.Unity
 
         public void Show(bool active)
         {
+            pressed = null;
             if (!active) RememberFocus();
             open = active;
             model.Show(active);
@@ -98,6 +102,7 @@ namespace Berdates.Unity
 
         public void Suspend(bool value)
         {
+            pressed = null;
             if (value) RememberFocus();
             suspended = value;
             layer.SetEnabled(!value);
@@ -160,9 +165,33 @@ namespace Berdates.Unity
             }
         }
 
+        // The editor can deliver mouse state to Input System without a UI Toolkit click.
+        // Give native buttons the first chance. An accepted action clears the pending press.
+        public void FinishMouseInput(Mouse mouse)
+        {
+            if (!open || suspended || mouse == null || lastAction == Time.frameCount) return;
+            var left = mouse.leftButton;
+            if (!left.wasPressedThisFrame && !left.wasReleasedThisFrame) return;
+            var position = mouse.position.ReadValue();
+            position.y = Screen.height - position.y;
+            var panel = layer.panel;
+            var point = RuntimePanelUtils.ScreenToPanel(panel, position);
+            var hit = panel.Pick(point) as Button;
+            if (left.wasPressedThisFrame)
+                pressed = hit != null && glass.Contains(hit) && hit.enabledInHierarchy ? hit : null;
+            if (!left.wasReleasedThisFrame) return;
+            var target = pressed;
+            pressed = null;
+            if (target == null || target != hit || !target.enabledInHierarchy) return;
+            using var submit = NavigationSubmitEvent.GetPooled();
+            submit.target = target;
+            target.SendEvent(submit);
+        }
+
         private bool Accept()
         {
             if (!open || suspended || lastAction == Time.frameCount) return false;
+            pressed = null;
             lastAction = Time.frameCount;
             return true;
         }
