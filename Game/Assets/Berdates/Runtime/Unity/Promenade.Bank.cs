@@ -119,7 +119,6 @@ namespace Berdates.Unity
             {
                 // This bench faces the bridge. The street benches face the houses.
                 Solid(x,0,z,2.08f,1,.61f);
-                Shadow(x+1,z,1,4.2f);
                 for (int i = 0; i < 4; ++i)
                 {
                     Box(x,.43f,z-.18f+i*.135f,2.08f,.055f,.124f,0xad5340);
@@ -144,7 +143,6 @@ namespace Berdates.Unity
                 Box(x,0,z,1.6f,.4f,1.6f,0x673c4d);
                 Box(x,.35f,z,1.68f,.1f,1.68f,0xd18965);
                 Box(x,.45f,z,1.5f,.03f,1.5f,0x5a3648);
-                Shadow(x,z,1.6f,5);
                 var fork = new Vector3(x+.18f,2.3f,z);
                 Band(new Vector3(x,.45f,z),.46f,.41f,fork,.26f,.26f,Bark);
                 int[] shades = { 0x9b4938, 0xbc6228, 0xd48627, 0xebaa39, 0xffcb51 };

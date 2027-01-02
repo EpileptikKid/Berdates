@@ -8,18 +8,23 @@ Shader "Berdates/Dusk"
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" }
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+        CBUFFER_START(UnityPerMaterial)
+            float4 _Sun;
+            float4 _LightMix;
+        CBUFFER_END
+        ENDHLSL
+
         Pass
         {
             Cull Off
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-
-            CBUFFER_START(UnityPerMaterial)
-                float4 _Sun;
-                float4 _LightMix;
-            CBUFFER_END
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
 
             struct Varyings
             {
@@ -68,6 +73,14 @@ Shader "Berdates/Dusk"
                 return lerp(c, float3(1.,1.,.86), disc);
             }
 
+            float shade(float3 world)
+            {
+                if (!MainLightShadowsAvailable()) return 0.;
+                float4 coord = TransformWorldToShadowCoord(world, false);
+                float visibility = SampleMainLightRealtimeShadow(coord, false);
+                return (1. - visibility) * (1. - GetMainLightShadowFade(world));
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 float3 view = i.world - GetCameraPositionWS();
@@ -90,6 +103,7 @@ Shader "Berdates/Dusk"
                     c *= .86 + .14 * ripple;
                     c += smoothstep(.76,1.,ripple) * exp(-abs(ray.x - _Sun.x)*10.) * saturate(ray.z)
                         * .5 * smoothstep(-.10,.05,_Sun.y);
+                    c *= 1. - shade(i.world) * .28;
                     if (_LightMix.y > 0. && ray.z > .1 && i.world.z < 45.)
                     {
                         // Project the reflected ray to the row of lamps on the bridge.
@@ -108,6 +122,8 @@ Shader "Berdates/Dusk"
                     c *= palette(float3(1,1,1),float3(.96,1.15,1.19),float3(.41,.49,.78));
                     if (i.tint.a < .9) // Lit windows and lanterns
                         c = lerp(float3(1.,.79,.43),float3(.62,.77,.88),_LightMix.x);
+                    else
+                        c *= lerp(float3(1,1,1),float3(.58,.59,.78),shade(i.world));
                     float3 haze = palette(float3(.98,.54,.5),float3(.78,.88,.99),float3(.22,.24,.43));
                     c = lerp(c, haze, .65 * smoothstep(15., 80., length(view)));
                     float glow = exp(-length(ray - _Sun.xyz)*6.2);
@@ -118,6 +134,46 @@ Shader "Berdates/Dusk"
                     c = SRGBToLinear(saturate(c));
                 #endif
                 return half4(c,1.);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            Cull Off
+            ZWrite On
+            ColorMask 0
+            HLSLPROGRAM
+            #pragma vertex Cast
+            #pragma fragment Depth
+            float3 _LightDirection;
+
+            struct Caster
+            {
+                float4 position : SV_POSITION;
+                float alpha : TEXCOORD0;
+            };
+
+            Caster Cast(float3 position : POSITION, float3 normal : NORMAL, float4 tint : COLOR)
+            {
+                Caster o;
+                float3 world = TransformObjectToWorld(position);
+                float3 n = TransformObjectToWorldNormal(normal);
+                // The promenade is two-sided. Bias away from the light on either winding.
+                if (dot(n, _LightDirection) < 0.) n = -n;
+                world = ApplyShadowBias(world, n, _LightDirection);
+                o.position = ApplyShadowClamping(TransformWorldToHClip(world));
+                o.alpha = tint.a;
+                return o;
+            }
+
+            half4 Depth(Caster i) : SV_Target
+            {
+                // The sky box and river share the scenery mesh but must not block sunlight.
+                clip(i.alpha - .7);
+                return 0;
             }
             ENDHLSL
         }

@@ -72,6 +72,8 @@ namespace Berdates.Sample
             if (street.CurrentPlace != Promenade.Place.Bank || label.text != "Біля води")
                 throw new InvalidOperationException("Expected the bank entrance");
             capture?.Invoke("Willow");
+            var shadows = CheckShadows(street, capture);
+            while (shadows.MoveNext()) yield return null;
             Look(-54,4);
             Walk(9.35f,28,true);
             Walk(9.35f,30.95f,true);
@@ -142,6 +144,35 @@ namespace Berdates.Sample
             if (street.CurrentPlace != Promenade.Place.Street || street.Contacts.Count != 0)
                 throw new InvalidOperationException("Unexpected change on return from the bank");
             Debug.Log("BANK PASS: direct clock route, bank, willow, horizon, walk back");
+        }
+
+        private static IEnumerator CheckShadows(StreetDemo street, Action<string> capture)
+        {
+            var promenade = UnityEngine.Object.FindAnyObjectByType<Promenade>();
+            var sun = promenade.GetComponentInChildren<Light>();
+            var material = promenade.GetComponent<MeshRenderer>().sharedMaterial;
+            if (sun == null || sun.type != LightType.Directional || sun.shadows == LightShadows.None ||
+                material.FindPass("ShadowCaster") < 0)
+                throw new InvalidOperationException("Missing directional sun or shadow pass");
+
+            var camera = Camera.main;
+            var pose = new Pose(camera.transform.position, camera.transform.rotation);
+            Vector3 before = sun.transform.forward;
+            foreach (string name in new[] { "WillowSunset", "WillowNight", "WillowDay" })
+            {
+                street.SkipToNextLight();
+                yield return null;
+                yield return null;
+                Vector3 direction = material.GetVector("_Sun");
+                if (camera.transform.position != pose.position || camera.transform.rotation != pose.rotation ||
+                    Vector3.Dot(-sun.transform.forward, direction) < .9999f ||
+                    sun.enabled != (name != "WillowNight") || Vector3.Angle(before, sun.transform.forward) < 1)
+                    throw new InvalidOperationException("Incorrect sun or framing at " + name);
+                capture?.Invoke(name);
+                before = sun.transform.forward;
+            }
+            street.SkipToNextLight();
+            Debug.Log("SHADOW PASS: sun follows the sky, switches off at night and returns by day");
         }
 
         private static void CheckFrozen(StreetDemo street)
@@ -752,10 +783,22 @@ namespace Berdates.Sample
                 };
                 renderView();
                 yield return new WaitForSecondsRealtime(2f);
+                bool[] sunsetShade = null;
                 capture = name =>
                 {
                     if (name == "Encounter") SaveFrame(view, folder, "View");
                     SaveFrame(frame, folder, name);
+                    if (name == "WillowSunset") sunsetShade = DeckShade(camera);
+                    if (name == "WillowDay")
+                    {
+                        var dayShade = DeckShade(camera);
+                        int changed = 0;
+                        for (int i = 0; i < dayShade.Length; ++i)
+                            if (dayShade[i] != sunsetShade[i]) ++changed;
+                        if (changed < dayShade.Length / 100)
+                            throw new InvalidOperationException("Shadows did not move across the deck");
+                        Debug.Log($"SHADOW FRAME PASS: {changed} of {dayShade.Length} pixels changed shade");
+                    }
                 };
             }
             var args = Environment.GetCommandLineArgs();
@@ -808,6 +851,45 @@ namespace Berdates.Sample
             Debug.Log(failed ? "SAMPLE FAILED" : probe >= 0 ? "SAVE PASS " + phase + " " + run :
                 "SAMPLE PASS: sunset, sketch, skipped, daytime, replay");
             Application.Quit(failed ? 1 : 0);
+        }
+
+        // Compare the same frame with and without the caster. Palette changes alone cannot pass.
+        private static bool[] DeckShade(Camera camera)
+        {
+            var sun = UnityEngine.Object.FindAnyObjectByType<Promenade>().GetComponentInChildren<Light>();
+            var view = camera.targetTexture;
+            var sample = new Texture2D(view.width, view.height / 3, TextureFormat.RGB24, false);
+            var previous = RenderTexture.active;
+            Color32[] ReadDeck()
+            {
+                camera.Render();
+                RenderTexture.active = view;
+                sample.ReadPixels(new Rect(0, 0, sample.width, sample.height), 0, 0, false);
+                return sample.GetPixels32();
+            }
+            try
+            {
+                sun.enabled = false;
+                var lit = ReadDeck();
+                sun.enabled = true;
+                var actual = ReadDeck();
+                var mask = new bool[actual.Length];
+                int count = 0;
+                for (int i = 0; i < actual.Length; ++i)
+                {
+                    mask[i] = lit[i].r - actual[i].r > 15;
+                    if (mask[i]) ++count;
+                }
+                if (count < mask.Length / 100 || count > mask.Length * .98f)
+                    throw new InvalidOperationException($"Unexpected deck shadow coverage: {count}/{mask.Length}");
+                return mask;
+            }
+            finally
+            {
+                sun.enabled = true;
+                RenderTexture.active = previous;
+                UnityEngine.Object.Destroy(sample);
+            }
         }
 
         private static void SaveFrame(RenderTexture frame, string folder, string name)
