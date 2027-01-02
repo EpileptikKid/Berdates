@@ -256,7 +256,6 @@ MonoBehaviour:
   riverView: {fileID: 2132892351}
   street: {fileID: 113795588}
   introduction: {fileID: 11400000, guid: 39ef92a37d66446bb6a43f5b915f80a8, type: 2}
-  phoneStyle: {fileID: 7433441132597879392, guid: 5e5b37adc3d0448c8ee589991d47cb59, type: 3}
 --- !u!114 &1360251402
 MonoBehaviour:
   m_ObjectHideFlags: 0
