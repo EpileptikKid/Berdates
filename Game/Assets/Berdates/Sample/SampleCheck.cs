@@ -58,6 +58,8 @@ namespace Berdates.Sample
             if (street.VisitedBank || street.SunsetCount != 0)
                 throw new InvalidOperationException("The clock route must not grant a visit");
             capture?.Invoke("MeetingPoint");
+            var skipped = CheckWalkDialogue(street, Encounter.Walk.Skipped, "ask_sketch", "sketch", capture);
+            while (skipped.MoveNext()) yield return null;
             Look(20,-50);
             Walk(lane,34.65f);
             Walk(lane,23.55f);
@@ -103,6 +105,8 @@ namespace Berdates.Sample
             while (Time.time < until) yield return null;
             if (!street.VisitedBank || street.SunsetId != null)
                 throw new InvalidOperationException("Daytime must grant only a visit");
+            var visited = CheckWalkDialogue(street, Encounter.Walk.Daytime, "mention_visit", "visit", capture);
+            while (visited.MoveNext()) yield return null;
             street.SkipToNextLight(); // 19:30
             yield return null;
             yield return null;
@@ -219,6 +223,8 @@ namespace Berdates.Sample
             while (Time.time < until) yield return null;
             if (street.SunsetId != null) throw new InvalidOperationException("Facing away counted as watching");
             capture?.Invoke("SunsetAway");
+            var away = CheckWalkDialogue(street, Encounter.Walk.Daytime, "ask_sketch", "sketch", null);
+            while (away.MoveNext()) yield return null;
 
             Turn();
             street.SetPhone(true);
@@ -241,6 +247,11 @@ namespace Berdates.Sample
             if (street.SunsetCount != 1 || street.SunsetId != id)
                 throw new InvalidOperationException("Repeated gaze duplicated the experience");
             Debug.Log($"OBSERVATION PASS: direct route, blocked view, day, facing away, phone, idle gaze, repeat, {id}");
+            var topic = CheckWalkDialogue(street, Encounter.Walk.Sunset, "ask_sketch", "sketch", capture);
+            while (topic.MoveNext()) yield return null;
+            var shared = CheckWalkDialogue(street, Encounter.Walk.Sunset, "share_sunset", "sunset", capture);
+            while (shared.MoveNext()) yield return null;
+            Debug.Log($"QA-05 PASS: skipped, daytime, facing away, private, shared, replay, {id}");
         }
 
         private static IEnumerator CheckPace(StreetDemo street, Action<string> capture)
@@ -683,9 +694,30 @@ namespace Berdates.Sample
             Debug.Log($"PHONE PASS: {normalSize} to {message.resolvedStyle.fontSize}, photo, scroll, pointer reply, return");
         }
 
-        public static IEnumerator WalkRoutes(Encounter encounter, Action<string> capture)
+        // Exercise the actual street snapshot first. The expected case never sets any facts.
+        private static IEnumerator CheckWalkDialogue(StreetDemo street, Encounter.Walk expected,
+            string id, string branch, Action<string> capture)
         {
-            var screen = encounter.GetComponent<UIDocument>().rootVisualElement;
+            var encounter = street.GetComponent<Encounter>();
+            long time = street.WorldSeconds;
+            var position = street.Walker.Position;
+            string sunset = street.SunsetId;
+            street.SetWalking(false);
+            if (encounter.SunsetId != sunset || encounter.ToldCompanion)
+                throw new InvalidOperationException("Wrong or already disclosed memory on entry: " + id);
+            var choice = CheckChoice(encounter, expected, id, branch, capture);
+            while (choice.MoveNext()) yield return null;
+            if (encounter.SunsetId != sunset || encounter.ToldCompanion)
+                throw new InvalidOperationException("Replay did not restore the private walk: " + id);
+            street.SetWalking(true);
+            yield return null;
+            if (!street.Walking || street.WorldSeconds != time || street.Walker.Position != position ||
+                street.SunsetId != sunset || street.VisitedBank != (expected != Encounter.Walk.Skipped))
+                throw new InvalidOperationException("Preview changed the walk: " + id);
+        }
+
+        public static IEnumerator WalkRoutes(Encounter encounter)
+        {
             var routes = new[]
             {
                 (Encounter.Walk.Sunset, "share_sunset", "sunset"),
@@ -696,36 +728,45 @@ namespace Berdates.Sample
             foreach (var (walk, id, branch) in routes)
             {
                 encounter.PreviewWalk(walk);
-                yield return null;
-                var original = screen.Q<Button>(id);
-                encounter.Render();
-                yield return null;
-                if (original == null || screen.Q<Button>(id) != original ||
-                    screen.Q("bank.question") == null || screen.Q<Button>("ask_sketch") == null ||
-                    (screen.Q<Button>("share_sunset") != null) != (walk == Encounter.Walk.Sunset) ||
-                    (screen.Q<Button>("mention_visit") != null) != (walk == Encounter.Walk.Daytime) ||
-                    screen.Query<Button>(className: "answer").ToList().Count != (walk == Encounter.Walk.Skipped ? 1 : 2))
-                    throw new InvalidOperationException("Incorrect choices for " + walk);
-                if (branch == "sunset") capture?.Invoke("Encounter");
-                if (walk != Encounter.Walk.Sunset) capture?.Invoke(walk.ToString());
-                Submit(original);
-                yield return null;
-                if (screen.Q(branch + ".reaction") == null)
-                    throw new InvalidOperationException("Missing reaction for " + id);
-                Submit(screen.Q<Button>("next"));
-                yield return null;
-                var message = screen.Q(branch + ".message")?.Q<Label>(className: "line");
-                if (message == null)
-                    throw new InvalidOperationException("Missing message for " + id);
-                if (message.text.Contains("заходу сонця") != (id == "share_sunset"))
-                    throw new InvalidOperationException("Unexpected sunset knowledge for " + id);
-                if (walk != Encounter.Walk.Skipped) capture?.Invoke(branch);
-                Submit(screen.Q<Button>("restart"));
-                yield return null;
-                if (screen.Q("bank.question") == null || screen.Q<Button>(id) == null)
-                    throw new InvalidOperationException("Restart failed for " + walk);
+                var choice = CheckChoice(encounter, walk, id, branch, null);
+                while (choice.MoveNext()) yield return null;
             }
             encounter.PreviewWalk(Encounter.Walk.Sunset);
+        }
+
+        private static IEnumerator CheckChoice(Encounter encounter, Encounter.Walk walk, string id,
+            string branch, Action<string> capture)
+        {
+            yield return null;
+            var screen = encounter.GetComponent<UIDocument>().rootVisualElement;
+            var original = screen.Q<Button>(id);
+            encounter.Render();
+            yield return null;
+            if (original == null || screen.Q<Button>(id) != original ||
+                screen.Q("bank.question") == null || screen.Q<Button>("ask_sketch") == null ||
+                (screen.Q<Button>("share_sunset") != null) != (walk == Encounter.Walk.Sunset) ||
+                (screen.Q<Button>("mention_visit") != null) != (walk == Encounter.Walk.Daytime) ||
+                screen.Query<Button>(className: "answer").ToList().Count != (walk == Encounter.Walk.Skipped ? 1 : 2))
+                throw new InvalidOperationException("Incorrect choices for " + walk);
+            if (branch == "sunset") capture?.Invoke("Encounter");
+            if (walk != Encounter.Walk.Sunset) capture?.Invoke(walk.ToString());
+            Submit(original);
+            yield return null;
+            if (screen.Q(branch + ".reaction") == null)
+                throw new InvalidOperationException("Missing reaction for " + id);
+            Submit(screen.Q<Button>("next"));
+            yield return null;
+            var message = screen.Q(branch + ".message")?.Q<Label>(className: "line");
+            if (message == null)
+                throw new InvalidOperationException("Missing message for " + id);
+            if (message.text.Contains("заходу сонця") != (id == "share_sunset") ||
+                encounter.ToldCompanion != (id == "share_sunset"))
+                throw new InvalidOperationException("Unexpected sunset knowledge for " + id);
+            if (walk != Encounter.Walk.Skipped) capture?.Invoke(branch);
+            Submit(screen.Q<Button>("restart"));
+            yield return null;
+            if (screen.Q("bank.question") == null || screen.Q<Button>(id) == null)
+                throw new InvalidOperationException("Restart failed for " + walk);
         }
 
         private static void Submit(Button button)
@@ -748,6 +789,8 @@ namespace Berdates.Sample
             string reply = sketch ? "ask_sketch" : "share_sunset";
             if (phase == "question")
             {
+                encounter.PreviewWalk(Encounter.Walk.Sunset);
+                yield return null;
                 screen.Q<Button>("ask_sketch").Focus();
                 yield return null;
             }
@@ -904,7 +947,7 @@ namespace Berdates.Sample
                 street.SetWalking(false);
                 yield return null;
                 CheckFrozen(street);
-                var dialogue = probe >= 0 ? SaveProbe(encounter, phase, run) : WalkRoutes(encounter, capture);
+                var dialogue = probe >= 0 ? SaveProbe(encounter, phase, run) : WalkRoutes(encounter);
                 while (dialogue.MoveNext()) yield return null;
             }
             var suite = CheckScene();

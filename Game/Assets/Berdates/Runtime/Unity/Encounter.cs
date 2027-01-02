@@ -12,12 +12,12 @@ namespace Berdates.Unity
     [RequireComponent(typeof(UIDocument))]
     public sealed class Encounter : MonoBehaviour
     {
-        // Temporary inputs for the Sample until the walk provides real observations.
+        // Manual comparison cases for F1–F3, separate from the street's memory.
         public enum Walk { Skipped, Daytime, Sunset }
 
         [SerializeField] private InkFile story;
         [SerializeField] private StyleSheet style;
-        private Walk walk = Walk.Sunset;
+        private BankMemory initialMemory;
         private const string CompanionId = StreetCrowd.CompanionId;
         private InkSession session;
         private DialogueSlot slot;
@@ -25,6 +25,8 @@ namespace Berdates.Unity
         private VisualElement root;
         private DialogueFrame shown;
         private int lastAction = -1;
+        public string SunsetId => session?.Memory.ExperienceId;
+        public bool ToldCompanion => session?.Memory.SourceFor(CompanionId) != null;
 
         private void Start()
         {
@@ -35,11 +37,18 @@ namespace Berdates.Unity
             root.AddToClassList("screen");
             slot = new DialogueSlot(Path.Combine(Application.persistentDataPath, "Sample", "FirstEncounter"),
                 story.storyJson, CompanionId);
-            Restart();
         }
 
-        public void SetVisible(bool visible)
+        internal void SetPreview(BankMemory memory)
         {
+            bool visible = memory != null;
+            // BankWalk replaces the immutable snapshot only when the facts change.
+            // Resume an unchanged walk, but never let a preset or a load override a new visit.
+            if (visible && initialMemory != memory)
+            {
+                initialMemory = memory;
+                Restart();
+            }
             enabled = visible;
             root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
             if (visible) root.Q<Button>(focusedAction)?.Focus();
@@ -54,14 +63,7 @@ namespace Berdates.Unity
 
         private void Restart()
         {
-            var memory = walk switch
-            {
-                Walk.Skipped => BankMemory.Skipped,
-                Walk.Daytime => BankMemory.Daytime,
-                Walk.Sunset => BankMemory.ObservedSunset("bank.sunset.day1"),
-                _ => throw new ArgumentOutOfRangeException()
-            };
-            session = new InkSession(story.storyJson, memory, CompanionId);
+            session = new InkSession(story.storyJson, initialMemory, CompanionId);
             Render();
         }
 
@@ -107,7 +109,9 @@ namespace Berdates.Unity
             }
 
             session = loaded;
-            walk = loaded.Memory.SawSunset ? Walk.Sunset : loaded.Memory.VisitedBank ? Walk.Daytime : Walk.Skipped;
+            initialMemory = loaded.Memory.SawSunset
+                ? BankMemory.ObservedSunset(loaded.Memory.ExperienceId)
+                : loaded.Memory;
             Render(focus);
             Notify(backup ? "Відновлено резервну копію" : "Діалог відновлено");
             return true;
@@ -115,8 +119,14 @@ namespace Berdates.Unity
 
         public void PreviewWalk(Walk preset)
         {
-            if (shown.Replies.Count == 0 || walk == preset) return;
-            walk = preset;
+            if (shown.Replies.Count == 0) return;
+            initialMemory = preset switch
+            {
+                Walk.Skipped => BankMemory.Skipped,
+                Walk.Daytime => BankMemory.Daytime,
+                Walk.Sunset => BankMemory.ObservedSunset("bank.sunset.day1"),
+                _ => throw new ArgumentOutOfRangeException(nameof(preset))
+            };
             Restart();
         }
 

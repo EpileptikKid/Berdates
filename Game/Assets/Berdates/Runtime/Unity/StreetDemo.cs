@@ -7,7 +7,7 @@ using Cursor = UnityEngine.Cursor;
 
 namespace Berdates.Unity
 {
-    // The first greeting belongs to the street. F4 keeps the independent T1 preview available.
+    // F4 previews the walk without committing dialogue choices to the street.
     [DefaultExecutionOrder(100)]
     [RequireComponent(typeof(Encounter), typeof(UIDocument))]
     public sealed class StreetDemo : MonoBehaviour
@@ -113,7 +113,7 @@ namespace Berdates.Unity
             if (Paused || InMeeting || PhoneOpen) return;
             view = walking ? View.Street : View.Preview;
             street.SetTime(walking ? clock.SecondOfDay : PreviewSunset);
-            dialogue.SetVisible(!walking);
+            dialogue.SetPreview(walking ? null : walk.Memory);
             hud.style.display = walking ? DisplayStyle.Flex : DisplayStyle.None;
             Crowd.Show(walking);
             riverView.fieldOfView = walking ? 65f : originalFov;

@@ -29,6 +29,9 @@ namespace Berdates.Unity
 
         private const string Content = "sample.first-encounter";
         private const string Slot = "quick";
+        // Only the wording of mention_visit changed in BD-026. Ink paths and variables are identical.
+        private const string NoonVisitRevision = "IBb5Hnly6AgUrBOQYcV+pEQqzNpqoSzOyZ06bdaCavE=";
+        private const string AnyTimeVisitRevision = "O/r1ocPG50vbsHKQ9PAkEgqv4uwxK44rzxlryxL15tY=";
         private readonly string folder;
         private readonly string path;
         private readonly string storyJson;
@@ -105,6 +108,9 @@ namespace Berdates.Unity
                 var save = JsonUtility.FromJson<Save>(envelope.payload);
                 if (save == null || save.contentSetId != Content || save.slotId != Slot || save.writeNumber <= 0)
                     throw new FormatException("Unexpected save header.");
+                if (save.dialogue?.storyRevision == NoonVisitRevision &&
+                    DialogueSnapshot.Fingerprint(storyJson) == AnyTimeVisitRevision)
+                    save.dialogue.storyRevision = AnyTimeVisitRevision;
                 var candidate = InkSession.Restore(storyJson, companionId, save.dialogue);
                 focus = save.focus;
                 return candidate;

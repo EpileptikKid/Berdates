@@ -52,6 +52,23 @@ namespace Berdates.Tests
             PlayFromSlot(daytime, "mention_visit", "visit", "крейди", null);
         }
 
+        [Test]
+        public void VisitWordingUpdateKeepsPreviousSlotAndRejectsUnrelatedRevisions()
+        {
+            var previous = story.Replace("Я там була.", "Я була там в обід.");
+            Assert.That(previous, Is.Not.EqualTo(story));
+            var original = new DialogueSlot(folder, previous, "lada");
+            original.Write(new InkSession(previous, BankMemory.Daytime, "lada"), "mention_visit");
+            var bytes = File.ReadAllBytes(Path.Combine(folder, "quick.json"));
+            var loaded = slot.Load(out string focus);
+            Assert.That(focus, Is.EqualTo("mention_visit"));
+            Assert.That(loaded.TrySelect(loaded.Current.Revision, focus));
+            Assert.That(loaded.Current.LineId, Is.EqualTo("visit.reaction"));
+            var unrelated = new DialogueSlot(folder, story + " ", "lada");
+            Assert.Throws<InvalidDataException>(() => unrelated.Load(out _));
+            Assert.That(File.ReadAllBytes(Path.Combine(folder, "quick.json")), Is.EqualTo(bytes));
+        }
+
         [TestCase(false, TestName = "QA02_C_Then_D")]
         [TestCase(true, TestName = "QA02_D_Then_C")]
         public void TwoAnswersFromOneSaveAreIndependent(bool shareFirst)
