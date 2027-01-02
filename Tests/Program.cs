@@ -98,6 +98,44 @@ internal static class Program
             "A chat associates the tip with the existing contact and place");
     }
 
+    static void CheckBankWalk()
+    {
+        var walk = new BankWalk();
+        walk.Observe(1, false, true, 1, true, 2);
+        Check(!walk.Memory.VisitedBank && walk.SunsetCount == 0, "P1: an open view from the street is not a bank visit");
+        walk.Observe(1, true, false, 1, true, 2);
+        var visit = walk.Memory;
+        Check(visit.VisitedBank && !visit.SawSunset, "P1: visit by day without an observation");
+        walk.Observe(1, true, true, -1, true, 2);
+        walk.Observe(1, true, true, .8f, true, 2);
+        walk.Observe(1, true, true, 1, false, 2);
+        Check(walk.Memory == visit, "P1: wrong direction, peripheral or blocked view");
+        void Watch(double seconds, long day = 1) => walk.Observe(day, true, true, .95f, true, seconds);
+        Watch(.5);
+        walk.Observe(1, true, true, -1, true, .01);
+        Watch(.5);
+        walk.StopWatching();
+        Watch(.5);
+        walk.Observe(1, false, true, 1, true, .01);
+        Watch(.5);
+        Check(walk.Memory == visit, "P1: turning away, interruption and leaving reset dwell");
+        Watch(.25);
+        var first = walk.Memory;
+        Check(first.ExperienceId == "bank.sunset.day1" && first.SourceFor("lada") == null &&
+            !visit.SawSunset, "P1: steady gaze creates a private memory and preserves the visit snapshot");
+        walk.Observe(1, false, false, -1, false, 1);
+        Watch(2);
+        Check(walk.Memory == first && walk.SunsetCount == 1, "P1: returning on the same evening keeps the exact experience");
+        walk.Observe(2, true, false, 1, true, 2);
+        Check(walk.Memory == first, "P1: a later daytime visit cannot erase the observation");
+        Watch(.5, 2);
+        Watch(.5, 3);
+        Check(walk.Memory == first, "P1: dwell does not carry to a different evening");
+        Watch(.25, 3);
+        Check(walk.Memory.ExperienceId == "bank.sunset.day3" && walk.SunsetCount == 2 &&
+            first.ExperienceId == "bank.sunset.day1", "P1: a new evening gets its own experience");
+    }
+
     static void CheckClock()
     {
         var clock = new WorldClock();
@@ -130,6 +168,7 @@ internal static class Program
     static void Main()
     {
         CheckClock();
+        CheckBankWalk();
         CheckContacts();
         CheckChat();
         const string path = "Game/Assets/Berdates/Runtime/Core/Berdates.Core.asmdef";

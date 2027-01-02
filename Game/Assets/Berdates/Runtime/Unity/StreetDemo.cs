@@ -17,6 +17,7 @@ namespace Berdates.Unity
         [SerializeField] private StreetIntroduction introduction;
         private readonly ContactBook contacts = new ContactBook();
         private readonly WorldClock clock = new WorldClock();
+        private readonly BankWalk walk = new BankWalk();
         private const int Evening = 19 * 3600 + 30 * 60;
         private const int PreviewSunset = 20 * 3600 + 48 * 60;
         private static readonly int[] landmarks = { 14 * 3600, Evening, PreviewSunset, 23 * 3600 };
@@ -38,6 +39,9 @@ namespace Berdates.Unity
         public bool Walking => view == View.Street && !Paused;
         public long WorldSeconds => clock.TotalSeconds;
         public int MinutesPerDay => clock.MinutesPerDay;
+        public bool VisitedBank => walk.Memory.VisitedBank;
+        public string SunsetId => walk.Memory.ExperienceId;
+        public int SunsetCount => walk.SunsetCount;
         public bool InMeeting => view == View.Meeting;
         public bool PhoneOpen => view == View.Phone;
         public bool Paused { get; private set; }
@@ -85,6 +89,7 @@ namespace Berdates.Unity
         public void SkipToNextLight()
         {
             if (!Walking) return;
+            walk.StopWatching();
             long midnight = WorldSeconds - clock.SecondOfDay;
             int next = System.Array.Find(landmarks, time => time > clock.SecondOfDay);
             clock.AdvanceTo(midnight + (next == 0 ? WorldClock.SecondsPerDay + landmarks[0] : next));
@@ -175,18 +180,45 @@ namespace Berdates.Unity
         private void LateUpdate()
         {
             if (Walking)
-                streetName.text = CurrentPlace switch
+            {
+                var place = CurrentPlace;
+                ObserveBank(place);
+                streetName.text = place switch
                 {
                     Promenade.Place.Bank => "Біля води",
                     Promenade.Place.Lookout => "Лавка під вербою",
                     Promenade.Place.Meeting => "Під годинником",
                     _ => "Набережна"
                 };
+            }
+            else walk.StopWatching();
             bool available = TryTarget(out float x);
             overlay.Hint(available, x);
             overlay.UpdateNotice(Walking, Time.deltaTime);
             phone.Tick(Time.deltaTime);
             if (PhoneOpen && ReadDevices) phone.FinishMouseInput(Mouse.current);
+        }
+
+        private void ObserveBank(Promenade.Place place)
+        {
+            bool atBank = place == Promenade.Place.Bank || place == Promenade.Place.Lookout;
+            var eye = riverView.transform;
+            var sun = street.SunDirection;
+            float alignment = Vector3.Dot(eye.forward, sun);
+            bool visible = false;
+            if (atBank && street.IsSunset && alignment > 0)
+            {
+                const float distance = 35f;
+                var target = eye.position + sun * distance;
+                var point = riverView.WorldToViewportPoint(target);
+                visible = point.z > 0 && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1 &&
+                    !Physics.Linecast(eye.position, target, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            }
+
+            var before = walk.Memory;
+            walk.Observe(clock.Day, atBank, street.IsSunset, alignment, visible, Time.deltaTime);
+            if (before != walk.Memory && (Application.isEditor || Debug.isDebugBuild))
+                Debug.Log(SunsetId == null ? "BD-025: bank visited" : $"BD-025: observed {SunsetId}");
         }
 
         public bool StartConversation()
