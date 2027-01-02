@@ -22,7 +22,7 @@ namespace Berdates.Unity
         private Pose original;
         private float originalFov;
         private VisualElement hud;
-        private Label bob;
+        private Label bob, streetName;
         private StreetOverlay overlay;
         private PhoneView phone;
         private Quaternion companionHeading;
@@ -39,6 +39,7 @@ namespace Berdates.Unity
         public bool ReadDevices { get; set; } = true;
         public FirstPersonWalk Walker { get; private set; }
         public StreetCrowd Crowd => street.Crowd;
+        public Promenade.Place CurrentPlace => street.PlaceAt(Walker.Position);
         public IReadOnlyDictionary<string, string> Contacts => contacts.Entries;
 
         private void Start()
@@ -127,6 +128,14 @@ namespace Berdates.Unity
 
         private void LateUpdate()
         {
+            if (Walking)
+                streetName.text = CurrentPlace switch
+                {
+                    Promenade.Place.Bank => "Біля води",
+                    Promenade.Place.Lookout => "Лавка під вербою",
+                    Promenade.Place.Meeting => "Під годинником",
+                    _ => "Набережна"
+                };
             bool available = TryTarget(out float x);
             overlay.Hint(available, x);
             overlay.UpdateNotice(Walking, Time.deltaTime);
@@ -265,7 +274,8 @@ namespace Berdates.Unity
             var heading = new VisualElement { name = "street-title" };
             hud.Add(heading);
             heading.Add(new Label("БЕРДИЧІВ    /    20:48"));
-            heading.Add(new Label("Набережна") { name = "street-name" });
+            streetName = new Label("Набережна") { name = "street-name" };
+            heading.Add(streetName);
             var controls = new VisualElement { name = "walk-controls" };
             hud.Add(controls);
             Label Hint(string key, string text)

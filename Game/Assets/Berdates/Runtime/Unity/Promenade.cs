@@ -6,7 +6,7 @@ namespace Berdates.Unity
 {
     // All distances and silhouettes are placeholders for the public sample.
     [RequireComponent(typeof(MeshRenderer), typeof(MeshFilter))]
-    public sealed class Promenade : MonoBehaviour
+    public sealed partial class Promenade : MonoBehaviour
     {
         public const string LocationId = "promenade";
         private Mesh mesh;
@@ -26,7 +26,7 @@ namespace Berdates.Unity
             Crowd?.Dispose();
         }
 
-        internal sealed class Scenery
+        internal sealed partial class Scenery
         {
             private readonly List<Vector3> positions = new List<Vector3>();
             private readonly List<Color32> colors = new List<Color32>();
@@ -56,18 +56,15 @@ namespace Berdates.Unity
                 Quad(new Vector3(-20,0,-60), Vector3.right * 23, Vector3.forward * 134, 0xb96d69);
                 Solid(-2,-.4f,15,12,.4f,60);
                 Solid(-5.3f,0,15,2,4,60);
-                Solid(2.9f,0,15,.22f,1.3f,60);
-                Box(2.87f,-.9f,5, .36f,1.04f,130, 0x77425a);
+                StreetRail(-60, EntranceStart);
+                StreetRail(EntranceEnd, 70);
                 for (int j = -60; j < 70; j++)
                 {
                     Quad(new Vector3(-8,.002f,j), Vector3.right * 10.8f, Vector3.forward * .018f, 0x884766);
                     for (int tile = 0; tile < 6; tile++)
                         Quad(new Vector3(-4.4f + (tile + (j & 1)*.5f)*1.25f,.003f,j),
                             Vector3.right * .012f, Vector3.forward, 0x9c5262);
-                    Box(2.84f,.1f,j,.055f,.72f,.055f, Ink);
                 }
-                Box(2.84f,.8f,5,.08f,.07f,130, Bark);
-                Box(2.84f,.4f,5,.04f,.035f,130, Bark);
 
                 for (int j = -6; j < 10; j++)
                 {
@@ -177,10 +174,16 @@ namespace Berdates.Unity
                         float y = Range(3.2f,6.1f) + .09f*x;
                         float r = Range(.075f,.57f);
                         int color = leaves[Mathf.Clamp((int)(-x * .77f + Range(.2f,2.5f)),0,4)];
-                        Crown(x,y,z-1.6f + Range(-1.3f,1.2f),r,color);
+                        float depth = z-1.6f + Range(-1.3f,1.2f);
+                        if (Mathf.Abs(x+2.82f) < 1.4f && Mathf.Abs(depth-ClockZ) < 1.05f && y-r < 4.25f)
+                            continue;
+                        Crown(x,y,depth,r,color);
                     }
                 }
 
+                // Keep the same seed sequence for the rest of the street.
+                BuildBank();
+                BuildClock();
                 return Finish("Evening walk");
             }
 
