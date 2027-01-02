@@ -163,6 +163,29 @@ namespace Berdates.Tests
         }
 
         [UnityTest]
+        public IEnumerator PedestriansCastShadowsWithoutGroundDiscs()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var crowd = UnityEngine.Object.FindAnyObjectByType<StreetDemo>().Crowd;
+            Assert.That(crowd.Count, Is.GreaterThan(1));
+            for (int i = 0; i < crowd.Count; ++i)
+            {
+                var person = crowd.Person(i);
+                var parts = person.GetComponentsInChildren<UnityEngine.MeshRenderer>(true);
+                Assert.That(parts, Is.Not.Empty, person.name);
+                foreach (var part in parts)
+                {
+                    // Even the shoes extend above the pavement. A flat mesh underfoot does not.
+                    Assert.That(part.bounds.max.y - person.position.y, Is.GreaterThan(.04f),
+                        $"{person.name} has a ground mesh: {part.name}");
+                    Assert.That(part.shadowCastingMode, Is.Not.EqualTo(UnityEngine.Rendering.ShadowCastingMode.Off),
+                        $"{person.name} cannot cast a shadow from {part.name}");
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CrowdReusesWalkersAndKeepsClearOfWaitingPlayer()
         {
             yield return SceneManager.LoadSceneAsync("FirstEncounter");

@@ -296,12 +296,6 @@ namespace Berdates.Unity
                 }
             }
 
-            public Mesh BuildShadow()
-            {
-                Oval(0,.012f,0,.39f,.008f,.24f,0x703852);
-                return Finish("Foot shadow");
-            }
-
             // Limb origins are at the hip, knee and ankle respectively.
             public Mesh BuildThigh()
             {
