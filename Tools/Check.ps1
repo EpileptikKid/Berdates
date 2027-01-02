@@ -101,7 +101,8 @@ function Invoke-BerdatesStep([string]$task) {
         if ($task -ne "Player") { $arguments += "-sampleFrames" }
         if ($task -eq "FramesHD") { $arguments += "-sampleFullHD" }
         Invoke-BerdatesProcess $player $arguments $log
-        if (!(Select-String -LiteralPath $log -SimpleMatch "STREET PASS") -or
+        if (!(Select-String -LiteralPath $log -SimpleMatch "BANK PASS") -or
+            !(Select-String -LiteralPath $log -SimpleMatch "STREET PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "CROWD PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "GREETING PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "INTRO PASS") -or
@@ -110,11 +111,12 @@ function Invoke-BerdatesStep([string]$task) {
             !(Select-String -LiteralPath $log -SimpleMatch "QA-04 PASS") -or
             !(Select-String -LiteralPath $log -Pattern '^PHONE PASS: .*photo, scroll, pointer reply, return') -or
             !(Select-String -LiteralPath $log -SimpleMatch "SAMPLE PASS")) {
-            throw "Missing street, crowd, greeting, introduction, contact, QA-03, QA-04, phone or dialogue result. Check the current build and $log"
+            throw "Missing bank, street, crowd, greeting, introduction, contact, QA-03, QA-04, phone or dialogue result. Check the current build and $log"
         }
         if ($task -ne "Player") {
             $folder = if ($task -eq "FramesHD") { Join-Path $logs "FullHD" } else { $logs }
-            $required = @("Street", "NearLada", "River", "Return", "Oncoming", "Missed", "SecondPass",
+            $required = @("StreetClock", "MeetingPoint", "BankTurn", "Willow", "Horizon",
+                "Street", "NearLada", "River", "Return", "Oncoming", "Missed", "SecondPass",
                 "Paused", "Greeting", "IntroChoice", "IntroReply", "IntroHurry", "IntroInvitation", "ContactAdded",
                 "WalkPast", "RepeatPass", "Contacts", "Chat", "ChatLarge", "Phone", "PhoneLarge", "PhoneEnd", "PhoneAnswer")
             $frames = foreach ($name in $required) {
@@ -158,6 +160,8 @@ function Invoke-BerdatesStep([string]$task) {
     }
     if ($task -eq "PlayMode") {
         foreach ($case in @("StreetStopsAtLadaRailPlantersAndFacade","StreetFurnitureBlocksMovement",
+            "ClockDoesNotRequireBankAndWillowHasAReturnPath","BankRailsBenchAndWillowBlockRunning",
+            "WalkThroughMovingCrowdToWillowAndBack",
             "MissedCompanionReturnsWithinReach","CrowdReusesWalkersAndKeepsClearOfWaitingPlayer",
             "GreetingRequiresProximityViewAndClearSight","PausedStreetAndGreetingConsumeOneKeyPressAtATime",
             "KeyboardIntroductionReturnsControlAndKeepsOneContact",

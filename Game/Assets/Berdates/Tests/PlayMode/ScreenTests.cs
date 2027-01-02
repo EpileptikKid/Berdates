@@ -67,6 +67,90 @@ namespace Berdates.Tests
         }
 
         [UnityTest]
+        public IEnumerator ClockDoesNotRequireBankAndWillowHasAReturnPath()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            street.ReadDevices = false;
+            yield return SampleCheck.CheckBankRoutes(street, null);
+        }
+
+        [UnityTest]
+        public IEnumerator WalkThroughMovingCrowdToWillowAndBack()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            street.ReadDevices = false;
+            var walker = street.Walker;
+            const float dt = 1f/30;
+            void WalkTo(float x, float z)
+            {
+                for (int tick = 0; tick < 600; ++tick)
+                {
+                    var delta = new Vector2(x-walker.Position.x,z-walker.Position.z);
+                    if (delta.sqrMagnitude < .0001f) return;
+                    walker.Move(delta / (FirstPersonWalk.WalkSpeed*dt),Vector2.zero,false,dt);
+                    street.Crowd.Advance(dt,walker.Position);
+                }
+                Assert.Fail($"Could not reach {x}, {z} through the crowd from {walker.Position}");
+            }
+            WalkTo(.34f,1.6f);
+            WalkTo(.34f,28);
+            WalkTo(9.35f,28);
+            WalkTo(9.35f,31);
+            Assert.That(street.CurrentPlace, Is.EqualTo(Promenade.Place.Lookout));
+            street.SetPhone(true);
+            yield return null;
+            street.SetPhone(false);
+            Assert.That(street.Walking, Is.True);
+            Assert.That(street.CurrentPlace, Is.EqualTo(Promenade.Place.Lookout));
+            WalkTo(9.35f,28);
+            WalkTo(.34f,28);
+            WalkTo(.34f,1.6f);
+            Assert.That(street.CurrentPlace, Is.EqualTo(Promenade.Place.Street));
+            Assert.That(street.Contacts, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator BankRailsBenchAndWillowBlockRunning()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            street.ReadDevices = false;
+            var walker = street.Walker;
+            void Run(Vector2 direction, int frames)
+            {
+                for (int i = 0; i < frames; ++i)
+                {
+                    walker.Move(direction,Vector2.zero,true,1f/60);
+                    Assert.That(walker.Position.y, Is.InRange(-.05f,.08f));
+                }
+            }
+            Run(Vector2.right,9);
+            Run(Vector2.up,330);
+            Run(Vector2.right,160);
+            Assert.That(walker.Position.x, Is.InRange(10.54f,10.69f), "River edge");
+            Run(Vector2.down,60);
+            Assert.That(walker.Position.z, Is.InRange(25.3f,25.5f), "Near rail");
+            Run(Vector2.up,120);
+            Assert.That(walker.Position.z, Is.InRange(32.5f,32.7f), "Far rail");
+            Run(Vector2.down,57);
+            Run(Vector2.left,38);
+            Run(Vector2.up,40);
+            Assert.That(walker.Position.z, Is.InRange(29.15f,29.32f), "Bench");
+            Run(Vector2.down,15);
+            Run(Vector2.left,27);
+            Run(Vector2.up,40);
+            Assert.That(walker.Position.z, Is.InRange(29.38f,29.58f), "Willow planter");
+            Run(Vector2.down,18);
+            Run(Vector2.left,55);
+            Assert.That(street.CurrentPlace, Is.EqualTo(Promenade.Place.Street));
+        }
+
+        [UnityTest]
         public IEnumerator MissedCompanionReturnsWithinReach()
         {
             yield return SceneManager.LoadSceneAsync("FirstEncounter");

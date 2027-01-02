@@ -10,6 +10,85 @@ namespace Berdates.Sample
     // Runs only when explicitly requested. Save checks use a separate temporary slot.
     public static class SampleCheck
     {
+        // Walk both branches with the ordinary controller. The crowd stays at its starting marks.
+        public static IEnumerator CheckBankRoutes(StreetDemo street, Action<string> capture)
+        {
+            var walker = street.Walker;
+            var start = walker.Position;
+            var label = street.GetComponent<UIDocument>().rootVisualElement.Q<Label>("street-name");
+            const float lane = .34f, dt = 1f / 60f;
+            void Walk(float x, float z, bool allowBank = false)
+            {
+                for (int tick = 0; tick < 1200; ++tick)
+                {
+                    var point = walker.Position;
+                    if (!street.Walking || Mathf.Abs(point.y) > .08f)
+                        throw new InvalidOperationException("Lost walk or footing at " + point);
+                    if (!allowBank && (street.CurrentPlace == Promenade.Place.Bank || street.CurrentPlace == Promenade.Place.Lookout))
+                        throw new InvalidOperationException("Direct route visited the bank at " + point);
+                    var delta = new Vector2(x-point.x,z-point.z);
+                    if (delta.sqrMagnitude < .0001f) return;
+                    walker.Move(delta / (FirstPersonWalk.WalkSpeed*dt),Vector2.zero,false,dt);
+                }
+                throw new InvalidOperationException($"Blocked going to {x}, {z} at {walker.Position}");
+            }
+            void Look(float yaw, float pitch) => walker.Move(Vector2.zero,new Vector2(yaw,pitch),false,dt);
+
+            Walk(lane,start.z);
+            Walk(lane,32.6f);
+            Look(-40,17);
+            yield return null;
+            yield return null;
+            capture?.Invoke("StreetClock");
+            Look(40,-17);
+            Walk(lane,34.65f);
+            Walk(-2.35f,34.65f);
+            Look(-20,50);
+            yield return null;
+            yield return null;
+            if (street.CurrentPlace != Promenade.Place.Meeting || label.text != "Під годинником")
+                throw new InvalidOperationException("Missing independent meeting point");
+            capture?.Invoke("MeetingPoint");
+            Look(20,-50);
+            Walk(lane,34.65f);
+            Walk(lane,23.55f);
+            Look(38,3);
+            yield return null;
+            yield return null;
+            capture?.Invoke("BankTurn");
+            Look(-38,-3);
+            Walk(lane,28);
+            Walk(3.7f,28,true);
+            Look(54,-4);
+            yield return null;
+            yield return null;
+            if (street.CurrentPlace != Promenade.Place.Bank || label.text != "Біля води")
+                throw new InvalidOperationException("Expected the bank entrance");
+            capture?.Invoke("Willow");
+            Look(-54,4);
+            Walk(9.35f,28,true);
+            Walk(9.35f,30.95f,true);
+            Walk(7.05f,30.95f,true);
+            Look(12,0);
+            yield return null;
+            yield return null;
+            if (street.CurrentPlace != Promenade.Place.Lookout || label.text != "Лавка під вербою")
+                throw new InvalidOperationException("Missing lookout beside the bench");
+            var camera = Camera.main;
+            if (Physics.Raycast(camera.transform.position,camera.transform.forward,30))
+                throw new InvalidOperationException("Obstructed view from the bank");
+            capture?.Invoke("Horizon");
+            Look(-12,0);
+            Walk(9.35f,30.95f,true);
+            Walk(9.35f,28,true);
+            Walk(lane,28,true);
+            Walk(lane,start.z);
+            Walk(start.x,start.z);
+            if (street.CurrentPlace != Promenade.Place.Street || street.Contacts.Count != 0)
+                throw new InvalidOperationException("Unexpected change on return from the bank");
+            Debug.Log("BANK PASS: direct clock route, bank, willow, horizon, walk back");
+        }
+
         public static IEnumerator WalkStreet(StreetDemo street, Action<string> capture)
         {
             var walker = street.Walker;
@@ -599,6 +678,8 @@ namespace Berdates.Sample
                     var walk = WalkStreet(street, capture);
                     while (walk.MoveNext()) yield return null;
                     Debug.Log("STREET PASS: stop, companion, rail, ends, facade");
+                    var bank = CheckBankRoutes(street, capture);
+                    while (bank.MoveNext()) yield return null;
                     var crowd = MeetOnReturn(street, capture);
                     while (crowd.MoveNext()) yield return null;
                     var greeting = CheckGreeting(street, capture);
