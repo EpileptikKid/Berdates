@@ -107,15 +107,16 @@ function Invoke-BerdatesStep([string]$task) {
             !(Select-String -LiteralPath $log -SimpleMatch "INTRO PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "CONTACT PASS") -or
             !(Select-String -LiteralPath $log -SimpleMatch "QA-03 PASS") -or
+            !(Select-String -LiteralPath $log -SimpleMatch "QA-04 PASS") -or
             !(Select-String -LiteralPath $log -Pattern '^PHONE PASS: .*photo, scroll, pointer reply, return') -or
             !(Select-String -LiteralPath $log -SimpleMatch "SAMPLE PASS")) {
-            throw "Missing street, crowd, greeting, introduction, contact, QA-03, phone or dialogue result. Check the current build and $log"
+            throw "Missing street, crowd, greeting, introduction, contact, QA-03, QA-04, phone or dialogue result. Check the current build and $log"
         }
         if ($task -ne "Player") {
             $folder = if ($task -eq "FramesHD") { Join-Path $logs "FullHD" } else { $logs }
             $required = @("Street", "NearLada", "River", "Return", "Oncoming", "Missed", "SecondPass",
                 "Paused", "Greeting", "IntroChoice", "IntroReply", "IntroHurry", "IntroInvitation", "ContactAdded",
-                "WalkPast", "RepeatPass", "Phone", "PhoneLarge", "PhoneEnd", "PhoneAnswer")
+                "WalkPast", "RepeatPass", "Contacts", "Chat", "ChatLarge", "Phone", "PhoneLarge", "PhoneEnd", "PhoneAnswer")
             $frames = foreach ($name in $required) {
                 $image = Get-Item -LiteralPath (Join-Path $folder "$name.png")
                 if ($image.LastWriteTimeUtc -lt $started) { throw "Stale frame $name" }
@@ -162,6 +163,7 @@ function Invoke-BerdatesStep([string]$task) {
             "KeyboardIntroductionReturnsControlAndKeepsOneContact",
             "StartupShowsOnlyStreetAndRestoresItAfterPhoneAndPause",
             "PhoneReturnsFocusAndPreservesReadingPosition","PhoneAcceptsMouseClicksOnBothReplies",
+            "SunsetTipSurvivesReopeningAndKeepsJournalSeparate",
             "PausedPreviewKeepsReplyAndRestoresFocus",
             "SpeedIsIndependentOfDiagonalInputPitchAndBobbing","StreetMouseKeyboardAndDialogueKeepSeparateControls")) {
             $tests = $run.SelectNodes(".//test-case[@name='$case']")

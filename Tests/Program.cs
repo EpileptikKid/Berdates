@@ -78,9 +78,30 @@ internal static class Program
         Check(new ContactBook().Entries.Count == 0, "A new walk has its own contacts");
     }
 
+    static void CheckChat()
+    {
+        var book = new ContactBook();
+        ContactChat Open(string location) => new ContactChat(book.Entries, "lada", "Hello", location, "Look west");
+        bool Rejected(string location)
+        {
+            try { Open(location); return false; }
+            catch (ArgumentException) { return true; }
+        }
+
+        book.TryAdd("another", "Лада");
+        Check(Rejected("promenade"), "A matching name does not unlock a stranger's chat");
+        book.TryAdd("lada", "Лада");
+        Check(Rejected(" "), "A recommendation requires a location");
+        var chat = Open("promenade");
+        Check(chat.PersonId == "lada" && chat.Name == book.Entries["lada"] && chat.Greeting == "Hello"
+            && chat.LocationId == "promenade" && chat.Tip == "Look west" && book.Entries.Count == 2,
+            "A chat associates the tip with the existing contact and place");
+    }
+
     static void Main()
     {
         CheckContacts();
+        CheckChat();
         const string path = "Game/Assets/Berdates/Runtime/Core/Berdates.Core.asmdef";
         using var assembly = JsonDocument.Parse(File.ReadAllText(path));
         var settings = assembly.RootElement;

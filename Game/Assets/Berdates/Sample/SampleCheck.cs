@@ -301,6 +301,57 @@ namespace Berdates.Sample
             hit.SendEvent(up);
         }
 
+        public static IEnumerator CheckChat(StreetDemo street, Action<string> capture)
+        {
+            var layer = street.GetComponent<UIDocument>().rootVisualElement.Q("phone-layer");
+            var person = layer.Q<Button>("phone-contact");
+            var chat = layer.Q<ScrollView>("phone-chat");
+            var tip = chat.Q<Label>(className: "chat-tip");
+            var back = layer.Q<Button>("phone-close");
+            var font = layer.Q<Button>("phone-font");
+            street.SetPhone(true);
+            float until = Time.unscaledTime + .4f;
+            while (Time.unscaledTime < until) yield return null;
+            if (layer.Q("phone-contacts").resolvedStyle.display != DisplayStyle.Flex ||
+                person.Q<Label>(className: "phone-contact-name").text != street.Contacts[StreetCrowd.CompanionId])
+                throw new InvalidOperationException("Contact missing from phone");
+            capture?.Invoke("Contacts");
+            ClickPhone(person);
+            yield return null;
+            yield return null;
+            var text = tip.text;
+            if (chat.resolvedStyle.display != DisplayStyle.Flex || !text.Contains("лавку під вербою") ||
+                !text.Contains("захід сонця") || tip.resolvedStyle.whiteSpace != WhiteSpace.Normal)
+                throw new InvalidOperationException("Missing sunset recommendation");
+            capture?.Invoke("Chat");
+            ClickPhone(font);
+            yield return null;
+            yield return null;
+            if (tip.resolvedStyle.fontSize != 25 || chat.verticalScroller.highValue <= 0)
+                throw new InvalidOperationException("Cannot scroll large chat");
+            chat.verticalScroller.value = chat.verticalScroller.highValue;
+            yield return null;
+            yield return null;
+            capture?.Invoke("ChatLarge");
+            ClickPhone(back);
+            yield return null;
+            yield return null;
+            ClickPhone(person);
+            yield return null;
+            yield return null;
+            if (tip.text != text || chat.resolvedStyle.display != DisplayStyle.Flex ||
+                chat.Query<Label>(className: "chat-tip").ToList().Count != 1 || street.Contacts.Count != 1)
+                throw new InvalidOperationException("Reopening the chat changed the recommendation");
+            ClickPhone(font);
+            yield return null;
+            ClickPhone(back);
+            yield return null;
+            ClickPhone(back);
+            yield return null;
+            if (!street.Walking || street.PhoneOpen) throw new InvalidOperationException("Walk still suspended after chat");
+            Debug.Log("QA-04 PASS: contact, tip, large print, reopen, return");
+        }
+
         public static IEnumerator CheckPhone(StreetDemo street, Action<string> capture)
         {
             var root = street.GetComponent<UIDocument>().rootVisualElement;
@@ -316,6 +367,9 @@ namespace Berdates.Sample
             while (Time.unscaledTime < until) yield return null;
             if (!street.PhoneOpen || street.Walking || street.CanAddress || layer.resolvedStyle.display != DisplayStyle.Flex)
                 throw new InvalidOperationException("Phone did not receive control");
+            ClickPhone(layer.Q<Button>("phone-diary"));
+            yield return null;
+            yield return null;
             var normalSize = message.resolvedStyle.fontSize;
             capture?.Invoke("Phone");
             var photoHeight = layer.Q<Image>("journal-photo").layout.height;
@@ -342,6 +396,8 @@ namespace Berdates.Sample
             if (layer.Q<Label>(className: "journal-saved").text != "Небо над мостом")
                 throw new InvalidOperationException("Phone response was not selected");
             capture?.Invoke("PhoneAnswer");
+            ClickPhone(layer.Q<Button>("phone-close"));
+            yield return null;
             ClickPhone(layer.Q<Button>("phone-close"));
             yield return null;
             if (!street.Walking || street.PhoneOpen || street.Walker.Position != player ||
@@ -549,6 +605,8 @@ namespace Berdates.Sample
                     while (greeting.MoveNext()) yield return null;
                     var repeat = CheckRepeatGreeting(street, capture);
                     while (repeat.MoveNext()) yield return null;
+                    var chat = CheckChat(street, capture);
+                    while (chat.MoveNext()) yield return null;
                     var phone = CheckPhone(street, capture);
                     while (phone.MoveNext()) yield return null;
                 }

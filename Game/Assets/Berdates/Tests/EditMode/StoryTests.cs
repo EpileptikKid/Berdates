@@ -50,6 +50,13 @@ namespace Berdates.Tests
             Next("intro.window");
             Assert.That(session.Current.CanAdvance, Is.False);
             Assert.That(session.Current.Replies, Is.Empty);
+
+            var book = new ContactBook();
+            Assert.That(book.TryAdd(StreetCrowd.CompanionId, intro.ContactName), Is.True);
+            var chat = intro.FirstChat(book.Entries);
+            Assert.That(chat.PersonId, Is.EqualTo(StreetCrowd.CompanionId));
+            Assert.That(chat.LocationId, Is.EqualTo(Promenade.LocationId));
+            Assert.That(chat.Tip, Does.Contain("лавку під вербою").And.Contain("захід сонця"));
         }
 
         private static InkSession Start(BankMemory walk, string companionId = "lada")

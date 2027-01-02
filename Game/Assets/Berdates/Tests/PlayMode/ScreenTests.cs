@@ -417,6 +417,104 @@ namespace Berdates.Tests
         }
 
         [UnityTest]
+        public IEnumerator SunsetTipSurvivesReopeningAndKeepsJournalSeparate()
+        {
+            yield return SceneManager.LoadSceneAsync("FirstEncounter");
+            yield return null;
+            var street = UnityEngine.Object.FindAnyObjectByType<StreetDemo>();
+            var root = street.GetComponent<UIDocument>().rootVisualElement;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            IEnumerator Tap(params Key[] keys)
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys));
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+            }
+            void Page(string name)
+            {
+                Assert.That(street.PhoneOpen && !street.Walking, Is.True);
+                foreach (var id in new[] { "phone-contacts", "phone-chat", "phone-journal" })
+                    Assert.That(root.Q(id).resolvedStyle.display, Is.EqualTo(id == name ? DisplayStyle.Flex : DisplayStyle.None), id);
+            }
+            try
+            {
+                yield return Tap(Key.P);
+                Page("phone-journal");
+                Assert.That(root.Q<Label>(className: "chat-tip").text, Is.Empty);
+                yield return Tap(Key.Digit2);
+                yield return Tap(Key.P);
+                Assert.That(street.Contacts, Is.Empty);
+
+                for (int i = 0; i < 110; ++i) street.Walker.Move(Vector2.up, Vector2.zero, true, 1f / 60);
+                yield return null;
+                yield return Tap(Key.E);
+                yield return Tap(Key.Enter);
+                yield return Tap(Key.Digit2);
+                for (int i = 0; i < 6; ++i) yield return Tap(Key.Enter);
+                Assert.That(street.Walking && street.Contacts.Count == 1, Is.True);
+                var where = street.Walker.Position;
+                var facing = Camera.main.transform.rotation;
+                yield return Tap(Key.P);
+                Page("phone-contacts");
+                var contact = root.Q<Button>("phone-contact");
+                Assert.That(root.focusController.focusedElement, Is.SameAs(contact));
+                Assert.That(contact.Q<Label>(className: "phone-contact-name").text, Is.EqualTo(street.Contacts["lada"]));
+                yield return Tap(Key.Digit1);
+                Page("phone-chat");
+                var tip = root.Q<Label>(className: "chat-tip").text;
+                Assert.That(tip, Does.Contain("лавку під вербою").And.Contain("захід сонця"));
+                yield return Tap(Key.Digit1, Key.W);
+                yield return Tap(Key.Digit2);
+                Page("phone-chat");
+                yield return Tap(Key.T);
+                yield return Tap(Key.End);
+                var scroll = root.Q<ScrollView>("phone-chat");
+                var offset = scroll.scrollOffset.y;
+                Assert.That(offset, Is.GreaterThan(0));
+                yield return Tap(Key.Escape);
+                Assert.That(street.Paused, Is.True);
+                yield return Tap(Key.Backspace);
+                yield return Tap(Key.Escape);
+                Page("phone-chat");
+                Assert.That(scroll.scrollOffset.y, Is.EqualTo(offset).Within(2));
+                // Check the transition frame before the next walking tick settles the capsule on the pavement.
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.P, Key.W));
+                yield return null;
+                Assert.That(street.Walking, Is.True);
+                Assert.That(street.Walker.Position, Is.EqualTo(where));
+                Assert.That(Camera.main.transform.rotation, Is.EqualTo(facing));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+                yield return Tap(Key.P);
+                Page("phone-chat");
+                Assert.That(scroll.scrollOffset.y, Is.EqualTo(offset).Within(2));
+                yield return Tap(Key.Backspace);
+                Page("phone-contacts");
+                Assert.That(root.focusController.focusedElement, Is.SameAs(contact));
+                yield return Tap(Key.Digit2);
+                Page("phone-journal");
+                Assert.That(root.Q("phone-answer").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(root.Q<Label>(className: "journal-saved").text, Is.EqualTo("Небо над мостом"));
+                yield return Tap(Key.Backspace);
+                yield return Tap(Key.Numpad1);
+                Page("phone-chat");
+                Assert.That(root.Q<Label>(className: "chat-tip").text, Is.EqualTo(tip));
+                Assert.That(street.Contacts.Count, Is.EqualTo(1));
+                yield return Tap(Key.P);
+                yield return Tap(Key.W);
+                Assert.That(street.Walker.Position.z, Is.GreaterThan(where.z));
+            }
+            finally
+            {
+                street.SetPaused(false);
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.RemoveDevice(keyboard);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PausedStreetAndGreetingConsumeOneKeyPressAtATime()
         {
             yield return SceneManager.LoadSceneAsync("FirstEncounter");
